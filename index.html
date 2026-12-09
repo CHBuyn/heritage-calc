@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>국가유산수리 손해배상책임공제 계산 대시보드</title>
+  <title>국가유산수리 손해배상책임공제 계산 대시보드 (v3.0 발주처 제출용)</title>
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
@@ -18,20 +18,41 @@
       color: #0f172a;
     }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+    .print-only { display: none; }
+    .doc-table th, .doc-table td {
+      border: 1px solid #cbd5e1;
+      padding: 7px 10px;
+    }
     @media print {
       body { background: #ffffff !important; color: #000000 !important; font-size: 11px !important; }
       .no-print { display: none !important; }
-      .print-only { display: block !important; }
       .print-break-inside { break-inside: avoid; }
       .print-shadow-none { box-shadow: none !important; border: 1px solid #94a3b8 !important; border-radius: 0 !important; }
+      body[data-print-mode="single"] .print-multi-area { display: none !important; }
+      body[data-print-mode="single"] #tab-calc,
+      body[data-print-mode="single"] #tab-rates,
+      body[data-print-mode="single"] #tab-guide { display: none !important; }
+      body[data-print-mode="single"] #tab-preview { display: block !important; }
+      body[data-print-mode="single"] #previewPaperWrap {
+        box-shadow: none !important;
+        border: none !important;
+        padding: 0 !important;
+        max-width: 100% !important;
+      }
+      body[data-print-mode="multi"] #tab-preview,
+      body[data-print-mode="multi"] #tab-rates,
+      body[data-print-mode="multi"] #tab-guide { display: none !important; }
+      body[data-print-mode="multi"] #tab-calc { display: block !important; }
+      body[data-print-mode="multi"] .print-only { display: block !important; }
       table { border-collapse: collapse !important; width: 100% !important; }
-      th, td { border: 1px solid #cbd5e1 !important; padding: 6px 8px !important; font-size: 11px !important; }
-      @page { size: A4 landscape; margin: 12mm; }
+      th, td { border: 1px solid #94a3b8 !important; padding: 5px 8px !important; font-size: 10.5px !important; }
     }
-    .print-only { display: none; }
+  </style>
+  <style id="dynamicPrintPageStyle">
+    @media print { @page { size: A4 portrait; margin: 11mm; } }
   </style>
 </head>
-<body class="min-h-screen antialiased">
+<body class="min-h-screen antialiased" data-print-mode="single">
   <!-- 상단 헤더 -->
   <header class="bg-slate-900 text-white border-b border-slate-800 no-print">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3">
@@ -40,11 +61,24 @@
           <i data-lucide="shield-check" class="w-5 h-5"></i>
         </div>
         <div>
-          <h1 class="text-lg sm:text-xl font-bold tracking-tight">국가유산수리 손해배상책임공제 계산 대시보드</h1>
-          <p class="text-xs text-slate-300">2026. 12. 4. 정정 안내 반영 (국가유산청 수리기술과-5903 · 대구광역시 문화유산과-15666) · 고시 제2026-149호</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight">국가유산수리 손해배상책임공제 계산 대시보드</h1>
+            <span class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 font-semibold">v3.0 발주처 제출용</span>
+          </div>
+          <p class="text-xs text-slate-300 mt-0.5">2026. 12. 4. 정정 안내 반영 (국가유산청 수리기술과-5903 · 대구광역시 문화유산과-15666) · 고시 제2026-149호</p>
         </div>
       </div>
+
       <div class="flex flex-wrap items-center gap-2">
+        <!-- 출력 모드 선택 토글 -->
+        <div class="inline-flex items-center p-1 rounded-lg bg-slate-800 border border-slate-700 text-xs" role="group" aria-label="출력 양식 선택">
+          <button type="button" data-output-mode="single" class="output-mode-btn px-2.5 py-1.5 rounded-md font-semibold bg-emerald-600 text-white transition">
+            단건 산출서 (세로)
+          </button>
+          <button type="button" data-output-mode="multi" class="output-mode-btn px-2.5 py-1.5 rounded-md font-medium text-slate-300 hover:text-white transition">
+            다건 총괄표 (가로)
+          </button>
+        </div>
         <button id="btnExportExcel" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-medium transition shadow-sm">
           <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
           <span>엑셀 다운로드</span>
@@ -57,12 +91,12 @@
     </div>
   </header>
 
-  <!-- 인쇄 전용 헤더 -->
-  <div class="print-only max-w-7xl mx-auto mb-6 border-b-2 border-slate-800 pb-3">
+  <!-- 다건 총괄표 인쇄 전용 헤더 -->
+  <div class="print-only print-multi-area max-w-7xl mx-auto mb-5 border-b-2 border-slate-800 pb-3">
     <div class="flex justify-between items-end">
       <div>
-        <h1 class="text-2xl font-bold text-slate-900">국가유산수리 손해배상책임공제료 산출내역서</h1>
-        <p class="text-xs text-slate-600 mt-1">근거: 「국가유산수리 등에 관한 법률」 제34조·제34조의2, 시행령 제18조의4, 고시 제2026-149호 및 2026.12.04 정정 안내(국가유산청 수리기술과-5903) · 최저공제료 10,000원 가산·원단위 절사</p>
+        <h1 class="text-2xl font-bold text-slate-900">국가유산수리 손해배상책임공제료 총괄 산출내역서</h1>
+        <p class="text-xs text-slate-600 mt-1">근거: 「국가유산수리 등에 관한 법률」 제34조·제34조의2, 시행령 제18조의4, 고시 제2026-149호 및 2026.12.04 정정 안내(국가유산청 수리기술과-5903)</p>
       </div>
       <div class="text-right text-xs text-slate-600">
         <div>출력일자: <span id="printDate"></span></div>
@@ -75,6 +109,10 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center gap-1 overflow-x-auto">
       <button type="button" data-tab="calc" class="tab-btn px-4 py-3 text-sm font-semibold border-b-2 border-emerald-600 text-emerald-700 whitespace-nowrap">
         공제료 계산기 · 프로젝트 목록
+      </button>
+      <button type="button" data-tab="preview" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap inline-flex items-center gap-1.5">
+        <span>발주처 제출 산출서 (A4 세로)</span>
+        <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-bold">제출양식</span>
       </button>
       <button type="button" data-tab="rates" class="tab-btn px-4 py-3 text-sm font-medium border-b-2 border-transparent text-slate-600 hover:text-slate-900 whitespace-nowrap">
         확정 요율표 전체 (5종)
@@ -97,19 +135,54 @@
       <!-- 상단 2단 레이아웃: 좌측 입력 폼 / 우측 KPI + 차트 -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 no-print">
         <!-- 입력 카드 -->
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4 print-shadow-none print-break-inside">
+        <div id="inputFormCard" class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
           <div class="flex items-center justify-between border-b border-slate-100 pb-3">
             <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
               <i data-lucide="calculator" class="w-4 h-4 text-emerald-600"></i>
               <span>계약 조건 입력</span>
             </h2>
-            <span class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">실시간 산출</span>
+            <span id="formModeBadge" class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">실시간 산출</span>
           </div>
 
           <div>
             <label for="inputProjectName" class="block text-xs font-semibold text-slate-700 mb-1">사업명 / 계약명</label>
             <input id="inputProjectName" type="text" value="OO국가유산 보수공사 감리용역" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500" placeholder="예: OO고택 보수공사 실측설계용역" />
           </div>
+
+          <!-- 발주처 제출용 표제부 메타데이터 (접이식, 업체명·작성자 자동 기억) -->
+          <details id="docMetaDetails" class="group rounded-xl border border-slate-200 bg-slate-50/70">
+            <summary class="cursor-pointer list-none px-3 py-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 select-none">
+              <span class="inline-flex items-center gap-1.5">
+                <i data-lucide="building-2" class="w-3.5 h-3.5 text-slate-500"></i>
+                <span>발주처·계약상대자 표제부 입력 (제출서류용)</span>
+              </span>
+              <span class="text-[11px] text-emerald-700 font-medium group-open:hidden">펼치기 ▾</span>
+              <span class="text-[11px] text-slate-500 font-medium hidden group-open:inline">접기 ▴</span>
+            </summary>
+            <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-slate-200/80">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label for="inputClientName" class="block text-[11px] font-semibold text-slate-600 mb-1">발주기관명</label>
+                  <input id="inputClientName" type="text" value="" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="예: OO시청 (문화유산과)" />
+                </div>
+                <div>
+                  <label for="inputContractNo" class="block text-[11px] font-semibold text-slate-600 mb-1">계약번호 / 공고번호</label>
+                  <input id="inputContractNo" type="text" value="" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="예: 제2026-000호" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label for="inputContractorName" class="block text-[11px] font-semibold text-slate-600 mb-1">계약상대자 (상호·대표자)</label>
+                  <input id="inputContractorName" type="text" value="" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="예: (주)OO건축사사무소" />
+                </div>
+                <div>
+                  <label for="inputAuthorName" class="block text-[11px] font-semibold text-slate-600 mb-1">작성 / 확인자</label>
+                  <input id="inputAuthorName" type="text" value="" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="예: 책임감리원 홍길동" />
+                </div>
+              </div>
+              <p class="text-[10.5px] text-slate-500">※ 계약상대자·작성자 정보는 브라우저에 자동 기억되어 다음 산출 시에도 유지됩니다.</p>
+            </div>
+          </details>
 
           <div>
             <span class="block text-xs font-semibold text-slate-700 mb-1.5">계약 구분 (설계 · 감리 · 공사)</span>
@@ -129,36 +202,87 @@
             </select>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <!-- 달력 기반 가입기간(초일 산입) + 일수 양방향 연동 -->
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-800">가입기간 설정 (달력 초일 산입 · 일수 연동)</span>
+              <button id="btnClearDates" type="button" class="text-[11px] text-slate-500 hover:text-slate-800 underline">날짜 초기화</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="inputStartDate" class="block text-[11px] font-semibold text-slate-600 mb-1">착수일</label>
+                <input id="inputStartDate" type="date" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label for="inputEndDate" class="block text-[11px] font-semibold text-slate-600 mb-1">수리완료(예정)일</label>
+                <input id="inputEndDate" type="date" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-start pt-0.5">
+              <div>
+                <label for="inputDays" class="block text-[11px] font-semibold text-slate-700 mb-1">적용 가입일수 (일)</label>
+                <input id="inputDays" type="number" min="1" max="7300" value="180" class="w-full px-3 py-1.5 text-sm font-semibold rounded-lg border border-slate-300 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div class="sm:pt-5">
+                <p id="daysHelpText" class="text-[11px] text-emerald-700 font-semibold">약 6.0개월 (0.49년)</p>
+                <p id="dateRangeBadge" class="text-[10.5px] text-slate-500 mt-0.5">날짜 선택 시 초일 산입(+1일) 자동 계산</p>
+              </div>
+            </div>
+            <div id="endorsePeriodWrap" class="hidden pt-1 border-t border-slate-200/80">
+              <label for="inputEndorseNote" class="block text-[11px] font-semibold text-sky-800 mb-1">실측설계 배서 예정 수리기간 (산출서 표기용)</label>
+              <input id="inputEndorseNote" type="text" value="설계 계약기간 1차 가입 후 실제 수리 착수일~완료일까지 배서 진행" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-sky-200 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500" />
+            </div>
+          </div>
+
+          <!-- 금액 입력 -->
+          <div class="space-y-3">
             <div>
               <label for="inputAmountMode" class="block text-xs font-semibold text-slate-700 mb-1">금액 입력 기준</label>
               <select id="inputAmountMode" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                <option value="vat_inc">계약금액 (VAT 포함)</option>
-                <option value="vat_exc">순계약금액 (VAT·공제료 제외)</option>
+                <option value="vat_inc">계약금액 (VAT 포함 → 공급가액 자동 역산)</option>
+                <option value="vat_exc">공급가액 / 순계약금액 (VAT 제외 금액 직접 입력)</option>
               </select>
             </div>
+
             <div>
-              <label for="inputDays" class="block text-xs font-semibold text-slate-700 mb-1">가입기간 (착수~수리완료, 일수)</label>
-              <input id="inputDays" type="number" min="1" max="3650" value="180" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-              <p id="daysHelpText" class="text-[11px] text-emerald-700 font-medium mt-1">약 6.0개월 (0.49년)</p>
-            </div>
-          </div>
-
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label for="inputAmount" class="block text-xs font-semibold text-slate-700">금액 (원)</label>
-              <div class="flex gap-1 no-print">
-                <button type="button" data-quick-amt="50000000" class="quick-amt text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">5천만</button>
-                <button type="button" data-quick-amt="100000000" class="quick-amt text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">1억</button>
-                <button type="button" data-quick-amt="400000000" class="quick-amt text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">4억</button>
-                <button type="button" data-quick-amt="1000000000" class="quick-amt text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">10억</button>
+              <div class="flex items-center justify-between mb-1">
+                <label for="inputAmount" class="block text-xs font-semibold text-slate-700">기준 계약금액 (원)</label>
+                <div class="flex gap-1 no-print">
+                  <button type="button" data-quick-amt="50000000" class="quick-amt text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">5천만</button>
+                  <button type="button" data-quick-amt="100000000" class="quick-amt text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">1억</button>
+                  <button type="button" data-quick-amt="400000000" class="quick-amt text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">4억</button>
+                  <button type="button" data-quick-amt="1000000000" class="quick-amt text-[11px] px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-slate-700">10억</button>
+                </div>
               </div>
+              <input id="inputAmount" type="text" inputmode="numeric" value="440,000,000" class="w-full px-3 py-2 text-sm font-semibold rounded-lg border border-slate-300 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              <p class="text-[11px] text-slate-500 mt-1" id="amountHelpText">VAT 포함 금액 입력 시 1.1로 나누어 공급가액을 자동 산출합니다.</p>
             </div>
-            <input id="inputAmount" type="text" inputmode="numeric" value="440,000,000" class="w-full px-3 py-2 text-sm font-semibold rounded-lg border border-slate-300 tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
-            <p class="text-[11px] text-slate-500 mt-1" id="amountHelpText">VAT 포함 금액 입력 시 1.1로 나누어 순계약금액을 자동 산출합니다.</p>
+
+            <!-- 공제 제외항목 상세 차감 (전 업종 공통, 원가심사 대응) -->
+            <details id="excludedDetailBox" class="group rounded-xl border border-slate-200 bg-slate-50/70">
+              <summary class="cursor-pointer list-none px-3 py-2.5 flex items-center justify-between text-xs font-semibold text-slate-700 select-none">
+                <span>공제 제외항목 차감 입력 (재해예방기술지도비·기포함 공제료 등)</span>
+                <span class="text-[11px] text-emerald-700 font-medium group-open:hidden">입력 ▾</span>
+                <span class="text-[11px] text-slate-500 font-medium hidden group-open:inline">접기 ▴</span>
+              </summary>
+              <div class="px-3 pb-3 pt-2 space-y-2 border-t border-slate-200/80">
+                <div>
+                  <label for="inputExcludedAmt" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
+                    <span>공제 제외항목 차감액 (원 · 공급가액 기준)</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">가입금액 차감(-)</span>
+                  </label>
+                  <input id="inputExcludedAmt" type="text" inputmode="numeric" value="0" class="w-full px-2.5 py-1.5 text-sm rounded-lg border border-slate-300 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-rose-400" />
+                </div>
+                <div>
+                  <label for="inputExcludedNote" class="block text-[11px] font-semibold text-slate-600 mb-1">차감 사유 (산출근거서 비고 표기)</label>
+                  <input id="inputExcludedNote" type="text" value="" class="w-full px-2.5 py-1.5 text-xs rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" placeholder="예: 재해예방기술지도비(산안법 제73조), 내역서 기포함 공제료 차감" />
+                </div>
+              </div>
+            </details>
           </div>
 
-          <div id="govMaterialWrap" class="hidden space-y-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <!-- 수리업 전용 관급자재비 구분 입력 -->
+          <div id="govMaterialWrap" class="hidden space-y-2.5 p-3 rounded-xl bg-amber-50/60 border border-amber-200">
             <div class="flex items-center justify-between gap-2">
               <span class="text-xs font-bold text-slate-800">관급자재비 구분 입력 (수리업)</span>
               <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-semibold">2026.12.04 정정 반영</span>
@@ -166,7 +290,7 @@
             <div>
               <label for="inputGovMaterial" class="flex items-center justify-between text-xs font-semibold text-slate-700 mb-1">
                 <span>도급자 관급자재비 (원)</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">공제가입금액 포함</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">공제가입금액 포함(+)</span>
               </label>
               <input id="inputGovMaterial" type="text" inputmode="numeric" value="0" class="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white tabular-nums focus:outline-none focus:ring-2 focus:ring-emerald-500" />
             </div>
@@ -183,53 +307,76 @@
           <div class="pt-1 flex gap-2 no-print">
             <button id="btnAddProject" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition shadow-sm">
               <i data-lucide="plus-circle" class="w-4 h-4"></i>
-              <span>산출 목록에 추가</span>
+              <span id="btnAddProjectLabel">산출 목록에 추가</span>
+            </button>
+            <button id="btnCancelEdit" type="button" class="hidden px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+              취소
+            </button>
+            <button id="btnOpenPreview" type="button" class="px-3.5 py-2.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-semibold transition whitespace-nowrap">
+              제출서류 보기
             </button>
           </div>
         </div>
 
-        <!-- 결과 KPI + 비교 차트 -->
-        <div class="lg:col-span-7 space-y-5">
+        <!-- 결과 KPI + 산출근거 요약 + 비교 차트 -->
+        <div class="lg:col-span-7 space-y-4">
           <!-- KPI 4종 -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 print-break-inside">
-            <div class="bg-emerald-600 text-white rounded-2xl p-4 shadow-sm print-shadow-none">
-              <div class="text-xs font-medium text-emerald-100">예상 공제료</div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-emerald-600 text-white rounded-2xl p-4 shadow-sm">
+              <div class="text-xs font-medium text-emerald-100">납부 예상 공제료 (면세)</div>
               <div id="kpiFee" class="text-lg sm:text-xl font-bold mt-1 tabular-nums whitespace-nowrap">-</div>
               <div id="kpiRateText" class="text-[11px] text-emerald-100 mt-1">요율 -%</div>
+              <div id="kpiFeeVatInc" class="text-[10.5px] text-emerald-50/95 font-medium mt-1 pt-1 border-t border-emerald-500/60 tabular-nums">원가반영(VAT포함): -</div>
             </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-shadow-none">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
               <div class="text-xs font-medium text-slate-500">공제가입금액 (순계약)</div>
               <div id="kpiNetAmt" class="text-base sm:text-lg font-bold text-slate-900 mt-1 tabular-nums whitespace-nowrap">-</div>
               <div id="kpiBracket" class="text-[11px] text-slate-500 mt-1">구간: -</div>
+              <div id="kpiSupplyBreakdown" class="text-[10.5px] text-slate-400 mt-1 pt-1 border-t border-slate-100 tabular-nums">공급가액 기준</div>
             </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-shadow-none">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
               <div class="text-xs font-medium text-slate-500">자기부담금 상한 (1%)</div>
               <div id="kpiDeductible" class="text-base sm:text-lg font-bold text-slate-900 mt-1 tabular-nums whitespace-nowrap">-</div>
-              <div class="text-[11px] text-slate-500 mt-1">최대 1,000만 원</div>
+              <div class="text-[11px] text-slate-500 mt-1">최대 1,000만 원 한도</div>
+              <div class="text-[10.5px] text-slate-400 mt-1 pt-1 border-t border-slate-100">보상한도 = 공제가입금액</div>
             </div>
-            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm print-shadow-none">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
               <div class="text-xs font-medium text-slate-500">적용 기간 / 가산</div>
               <div id="kpiPeriod" class="text-lg sm:text-xl font-bold text-slate-900 mt-1 tabular-nums">-</div>
               <div id="kpiExtraYears" class="text-[11px] text-slate-500 mt-1">기본 3년 이내</div>
+              <div id="kpiDateSpan" class="text-[10.5px] text-slate-400 mt-1 pt-1 border-t border-slate-100 truncate">기간 미지정(일수 기준)</div>
             </div>
           </div>
 
-          <!-- 산출 근거 상세 배너 -->
-          <div id="calcFormulaBanner" class="bg-slate-100 border border-slate-200 rounded-xl px-4 py-3 text-xs text-slate-700 space-y-1 print-shadow-none">
+          <!-- 산출 근거 상세 배너 & 원가계산서 반영 요약 -->
+          <div id="calcFormulaBanner" class="bg-white border border-slate-200 rounded-2xl p-4 text-xs text-slate-700 space-y-2.5 shadow-sm">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <span id="formulaDetail" class="font-medium text-slate-800">산출식: [순계약금액 × 적용요율] + 10,000원 (원단위 절사)</span>
-              <span class="font-medium text-slate-500">보상한도: 사고 1건당·총사고 = 공제가입금액</span>
+              <span id="formulaDetail" class="font-semibold text-slate-900">산출식: [순계약금액 × 적용요율] + 10,000원 (원단위 절사)</span>
+              <span class="text-[11px] px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-medium">손해배상공제규칙 제35조제3항</span>
             </div>
-            <div class="text-[11px] text-slate-500">원가계산서 '총국가유산수리원가' 하단 계상 (공사원가계산 시 부가가치세 산정 대상 · 공제료 자체 부가세 미포함)</div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1 border-t border-slate-100 text-[11.5px]">
+              <div class="p-2 rounded-lg bg-slate-50 flex items-center justify-between sm:block">
+                <div class="text-slate-500">① 총원가 하단 계상 공제료</div>
+                <div id="costSheetFee" class="font-bold text-slate-900 tabular-nums mt-0.5">-</div>
+              </div>
+              <div class="p-2 rounded-lg bg-slate-50 flex items-center justify-between sm:block">
+                <div class="text-slate-500">② 원가계산서 부가세(10%)</div>
+                <div id="costSheetVat" class="font-semibold text-slate-700 tabular-nums mt-0.5">-</div>
+              </div>
+              <div class="p-2 rounded-lg bg-emerald-50/70 border border-emerald-200/70 flex items-center justify-between sm:block">
+                <div class="text-emerald-800 font-medium">③ 도급액 반영 합계(①+②)</div>
+                <div id="costSheetTotal" class="font-bold text-emerald-800 tabular-nums mt-0.5">-</div>
+              </div>
+            </div>
           </div>
 
           <!-- 업종별 요율/공제료 비교 차트 -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 print-shadow-none print-break-inside">
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
             <div class="flex items-center justify-between mb-3">
               <h3 class="text-sm font-bold text-slate-900">동일 순계약금액 기준 업종별 공제료 비교</h3>
-              <span class="text-xs text-slate-500">단위: 원</span>
+              <span class="text-xs text-slate-500">조합 납부액 기준 (단위: 원)</span>
             </div>
-            <div class="relative h-64">
+            <div class="relative h-56">
               <canvas id="comparisonChart"></canvas>
             </div>
           </div>
@@ -237,12 +384,12 @@
       </div>
 
       <!-- 다건 프로젝트 일괄 관리 테이블 -->
-      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none print-break-inside">
+      <div class="print-multi-area bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden print-shadow-none print-break-inside">
         <div class="px-5 py-4 border-b border-slate-200 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 class="text-base font-bold text-slate-900">다건 프로젝트 공제료 산출 목록</h2>
-              <p class="text-xs text-slate-500 mt-0.5">설계·감리·공사 구분별로 필터링하여 확인하고 엑셀·인쇄로 출력할 수 있습니다.</p>
+              <p class="text-xs text-slate-500 mt-0.5">항목의 <strong>수정</strong> 버튼을 누르면 입력창으로 불러와 편집하거나 해당 건만 단건 제출서류로 출력할 수 있습니다.</p>
             </div>
             <div class="flex items-center gap-2 no-print">
               <button id="btnResetSample" type="button" class="px-3 py-1.5 rounded-lg border border-slate-300 hover:bg-slate-50 text-xs font-medium text-slate-700">예시 복원</button>
@@ -263,44 +410,223 @@
           <table class="w-full text-sm text-left">
             <thead class="bg-slate-50 text-slate-600 text-xs uppercase border-b border-slate-200">
               <tr>
-                <th class="px-4 py-3 font-semibold text-center">구분</th>
-                <th class="px-4 py-3 font-semibold">사업명 / 계약명</th>
-                <th class="px-4 py-3 font-semibold">세부 유형</th>
-                <th class="px-4 py-3 font-semibold text-right">순계약금액</th>
-                <th class="px-4 py-3 font-semibold text-center">기간(일 / 환산월)</th>
-                <th class="px-4 py-3 font-semibold text-right">적용요율</th>
-                <th class="px-4 py-3 font-semibold text-right">예상 공제료</th>
-                <th class="px-4 py-3 font-semibold text-right">자기부담금 상한</th>
-                <th class="px-4 py-3 font-semibold text-center no-print">관리</th>
+                <th class="px-3 py-3 font-semibold text-center">구분</th>
+                <th class="px-3 py-3 font-semibold">사업명 / 계약명</th>
+                <th class="px-3 py-3 font-semibold">세부 유형</th>
+                <th class="px-3 py-3 font-semibold text-right">공제가입금액</th>
+                <th class="px-3 py-3 font-semibold text-center">가입기간</th>
+                <th class="px-3 py-3 font-semibold text-right">적용요율</th>
+                <th class="px-3 py-3 font-semibold text-right">납부 공제료</th>
+                <th class="px-3 py-3 font-semibold text-right">원가반영(VAT포함)</th>
+                <th class="px-3 py-3 font-semibold text-right">자기부담금 상한</th>
+                <th class="px-3 py-3 font-semibold text-center no-print">관리</th>
               </tr>
             </thead>
             <tbody id="projectTableBody" class="divide-y divide-slate-100"></tbody>
             <tfoot class="bg-slate-50 border-t-2 border-slate-200 font-bold text-slate-900">
               <tr>
-                <td class="px-4 py-3" colspan="3">합계 (<span id="totalCount">0</span>건)</td>
-                <td id="totalNetAmt" class="px-4 py-3 text-right tabular-nums">0원</td>
-                <td class="px-4 py-3"></td>
-                <td class="px-4 py-3"></td>
-                <td id="totalFee" class="px-4 py-3 text-right text-emerald-700 tabular-nums">0원</td>
-                <td class="px-4 py-3"></td>
-                <td class="px-4 py-3 no-print"></td>
+                <td class="px-3 py-3" colspan="3">합계 (<span id="totalCount">0</span>건)</td>
+                <td id="totalNetAmt" class="px-3 py-3 text-right tabular-nums">0원</td>
+                <td class="px-3 py-3"></td>
+                <td class="px-3 py-3"></td>
+                <td id="totalFee" class="px-3 py-3 text-right text-emerald-700 tabular-nums">0원</td>
+                <td id="totalFeeVat" class="px-3 py-3 text-right text-slate-800 tabular-nums">0원</td>
+                <td class="px-3 py-3"></td>
+                <td class="px-3 py-3 no-print"></td>
               </tr>
             </tfoot>
           </table>
         </div>
       </div>
 
-      <!-- 인쇄 시 적용 요율표 근거 -->
-      <div id="printApplicableRates" class="print-only mt-5 space-y-3"></div>
+      <!-- 다건 인쇄 시 적용 요율표 근거 -->
+      <div id="printApplicableRates" class="print-only print-multi-area mt-5 space-y-3"></div>
 
-      <!-- 인쇄 시 확인란 -->
-      <div class="print-only mt-8 pt-4 border-t border-slate-300 flex justify-between text-xs text-slate-700">
-        <div>※ 가입기간은 용역 종료일이 아닌 <strong>국가유산 수리 완료일까지</strong>로 설정해야 합니다. (시행령 제18조의4제2항)</div>
-        <div class="text-right font-semibold">작성자 / 확인자: ________________ (인)</div>
+      <!-- 다건 인쇄 시 확인란 -->
+      <div class="print-only print-multi-area mt-8 pt-4 border-t border-slate-300 flex justify-between text-xs text-slate-700">
+        <div>※ 가입기간은 용역 종료일이 아닌 <strong>국가유산 수리 완료일까지</strong>로 설정해야 합니다. (시행령 제18조의4제2항 · 실측설계는 추후 수리기간 배서)</div>
+        <div class="text-right font-semibold">작성자 / 확인자: <span id="multiPrintAuthor">________________</span> (인)</div>
       </div>
     </section>
 
-    <!-- TAB 2: 확정 요율표 전체 조회 -->
+    <!-- TAB 2 (신규): 발주처 제출용 단건 공식 산출근거서 (A4 세로 미리보기 & 인쇄 원본) -->
+    <section id="tab-preview" class="hidden space-y-4">
+      <div class="no-print bg-emerald-50 border border-emerald-200 rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div class="text-xs text-emerald-950">
+          <strong>발주처 제출용 A4 세로 공식 양식</strong>입니다. 좌측 계산기(또는 목록의 <strong>수정</strong> 버튼으로 불러온 항목)의 입력값이 실시간 반영됩니다.
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnPrintSingleNow" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>이 양식으로 A4 세로 인쇄 / PDF</span>
+          </button>
+          <button id="btnExcelSingleNow" type="button" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+            <span>수식 연동 엑셀(.xlsx) 다운로드</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- A4 세로 용지 영역 -->
+      <div id="previewPaperWrap" class="max-w-4xl mx-auto bg-white rounded-2xl border border-slate-300 shadow-sm p-6 sm:p-10 space-y-5 text-slate-900">
+        <div class="border-b-2 border-slate-900 pb-3 flex flex-wrap justify-between items-end gap-2">
+          <div>
+            <div class="text-[11px] font-semibold text-slate-500">국가유산수리 원가계산 및 착수·계약 제출 근거자료</div>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 mt-0.5">국가유산수리 손해배상책임공제료 산출근거서</h2>
+          </div>
+          <div class="text-right text-xs text-slate-600 tabular-nums">
+            <div>산출일자: <span id="docIssueDate"></span></div>
+            <div id="docContractNoLine" class="mt-0.5">계약번호: -</div>
+          </div>
+        </div>
+
+        <!-- Ⅰ. 계약 일반 현황 -->
+        <div class="space-y-1.5 print-break-inside">
+          <h3 class="text-xs font-bold text-slate-900">Ⅰ. 계약 일반 현황</h3>
+          <table class="w-full text-xs doc-table border-collapse">
+            <tbody>
+              <tr>
+                <th class="bg-slate-100 text-left font-semibold w-28">사업명(계약명)</th>
+                <td id="docProjectName" class="font-bold text-slate-900" colspan="3">-</td>
+              </tr>
+              <tr>
+                <th class="bg-slate-100 text-left font-semibold w-28">발주기관</th>
+                <td id="docClientName" class="w-1/3">-</td>
+                <th class="bg-slate-100 text-left font-semibold w-28">계약상대자</th>
+                <td id="docContractorName">-</td>
+              </tr>
+              <tr>
+                <th class="bg-slate-100 text-left font-semibold">공제 구분 / 유형</th>
+                <td id="docCategoryLabel">-</td>
+                <th class="bg-slate-100 text-left font-semibold">가입기간(일수)</th>
+                <td id="docPeriodText" class="tabular-nums font-medium">-</td>
+              </tr>
+              <tr id="docEndorseRow" class="hidden">
+                <th class="bg-slate-100 text-left font-semibold">배서 예정사항</th>
+                <td id="docEndorseText" colspan="3" class="text-slate-700">-</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Ⅱ. 공제가입금액(순계약금액) 산출내역 -->
+        <div class="space-y-1.5 print-break-inside">
+          <h3 class="text-xs font-bold text-slate-900">Ⅱ. 공제가입금액(순계약금액) 산출내역</h3>
+          <table class="w-full text-xs doc-table border-collapse">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="text-left font-semibold w-2/5">항 목</th>
+                <th class="text-right font-semibold w-1/4">금 액 (원)</th>
+                <th class="text-left font-semibold">산출 기준 및 근거</th>
+              </tr>
+            </thead>
+            <tbody class="tabular-nums">
+              <tr>
+                <td>1. 기준 공급가액 (부가가치세 제외)</td>
+                <td id="docSupplyAmt" class="text-right font-medium">-</td>
+                <td id="docSupplyBasis" class="text-slate-600">-</td>
+              </tr>
+              <tr>
+                <td>2. 공제 제외항목 차감액 (−)</td>
+                <td id="docExcludedAmt" class="text-right text-rose-700">-</td>
+                <td id="docExcludedBasis" class="text-slate-600">재해예방기술지도비(산안법 제73조), 기포함 공제료 등 제외</td>
+              </tr>
+              <tr id="docGovMatRow">
+                <td>3. 도급자 관급자재비 합산액 (+)</td>
+                <td id="docGovMatAmt" class="text-right text-emerald-800">-</td>
+                <td class="text-slate-600">수리업 포함 항목 (2026.12.04 정정 안내 · 수리기술과-5903)</td>
+              </tr>
+              <tr id="docOwnerGovMatRow" class="text-slate-500">
+                <td>※ [참고] 관급자 관급자재비 (미합산)</td>
+                <td id="docOwnerGovMatAmt" class="text-right">-</td>
+                <td>공제가입금액 제외 항목 (2026.12.04 정정 안내)</td>
+              </tr>
+              <tr class="bg-emerald-50/70 font-bold text-slate-900">
+                <td>4. 최종 공제가입금액 (순계약금액)</td>
+                <td id="docNetAmt" class="text-right text-emerald-800 text-sm">-</td>
+                <td class="font-medium text-slate-700">1 − 2 + 3 (보상한도: 사고 1건당 및 총사고 한도 동일)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Ⅲ. 적용요율 및 손해배상책임공제료 산출내역 -->
+        <div class="space-y-1.5 print-break-inside">
+          <h3 class="text-xs font-bold text-slate-900">Ⅲ. 적용요율 및 손해배상책임공제료 산출내역</h3>
+          <table class="w-full text-xs doc-table border-collapse">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="text-left font-semibold w-2/5">구 분</th>
+                <th class="text-right font-semibold w-1/4">적용치 / 금액</th>
+                <th class="text-left font-semibold">산출식 및 관계 규정</th>
+              </tr>
+            </thead>
+            <tbody class="tabular-nums">
+              <tr>
+                <td>1. 해당 금액구간 및 기본요율 (3년 기준)</td>
+                <td id="docBaseRate" class="text-right font-medium">-</td>
+                <td id="docBracketText" class="text-slate-600">-</td>
+              </tr>
+              <tr>
+                <td>2. 3년(1,095일) 초과 일할 가산요율</td>
+                <td id="docExtraRate" class="text-right">-</td>
+                <td id="docExtraBasis" class="text-slate-600">기본 적용기간 3년(1,095일) 이내 가산 없음</td>
+              </tr>
+              <tr>
+                <td>3. 최종 적용요율 (%)</td>
+                <td id="docAppliedRate" class="text-right font-bold text-slate-900">-</td>
+                <td class="text-slate-600">기본요율 + (초과 가산요율 × 초과일수 ÷ 365일)</td>
+              </tr>
+              <tr>
+                <td>4. 최저공제료 가산액</td>
+                <td class="text-right">10,000원</td>
+                <td class="text-slate-600">손해배상공제규칙 제35조제3항 (행정비용 보전 의무 가산)</td>
+              </tr>
+              <tr class="bg-emerald-50 font-bold text-slate-900">
+                <td>5. 손해배상책임공제료 (조합 납부액 · 면세)</td>
+                <td id="docFinalFee" class="text-right text-emerald-800 text-sm">-</td>
+                <td id="docFinalFormula" class="font-medium text-slate-800">-</td>
+              </tr>
+              <tr>
+                <td>6. 원가계산서 계상 시 부가가치세 (10%)</td>
+                <td id="docCostVat" class="text-right text-slate-700">-</td>
+                <td class="text-slate-600">총국가유산수리원가 하단 계상 후 공사·용역 부가세 산정 대상</td>
+              </tr>
+              <tr class="bg-slate-50 font-semibold text-slate-900">
+                <td>7. 원가계산서 도급액 반영 합계 (5 + 6)</td>
+                <td id="docCostTotal" class="text-right">-</td>
+                <td class="text-slate-600">국가유산수리 원가계산기준(예규 제36호) [별표1] 기준</td>
+              </tr>
+              <tr>
+                <td>8. 사고 시 자기부담금 상한액</td>
+                <td id="docDeductible" class="text-right text-slate-700">-</td>
+                <td class="text-slate-600">공제가입금액의 1% (최대 1,000만 원 한도)</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Ⅳ. 해당 업종 확정 요율표 발췌 (적용 구간 강조) -->
+        <div class="space-y-1.5 print-break-inside">
+          <h3 class="text-xs font-bold text-slate-900">Ⅳ. 해당 유형 확정 요율표 발췌 (공제조합 확정 요율표)</h3>
+          <div id="docSingleRateTableWrap"></div>
+        </div>
+
+        <!-- 하단 근거 및 확인 서명란 -->
+        <div class="pt-3 border-t border-slate-300 space-y-3 text-[11px] text-slate-600 print-break-inside">
+          <div class="leading-relaxed">
+            • <strong>법적 근거:</strong> 「국가유산수리 등에 관한 법률」 제34조·제34조의2, 같은 법 시행령 제18조의4, 「국가유산수리업등 손해배상보험 또는 공제업무 처리 요령」(고시 제2026-149호), 국가유산청 수리기술과-5903(2026. 12. 3.) 정정 안내.<br />
+            • 본 산출서는 확정 요율표에 따른 원가계산·예산 편성 및 가입 검토용 근거자료이며, 최종 납부 공제료는 증권 발급 시 국가유산수리공제조합(또는 보험사) 청약 심사 결과에 따릅니다.
+          </div>
+          <div class="flex justify-between items-center pt-2 text-xs text-slate-900 font-semibold">
+            <div id="docBottomClient">제출처: 발주기관 귀하</div>
+            <div>작성 / 확인자: <span id="docBottomAuthor">________________</span> (인)</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 확정 요율표 전체 조회 -->
     <section id="tab-rates" class="hidden space-y-6">
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-6">
         <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
@@ -321,7 +647,7 @@
       </div>
     </section>
 
-    <!-- TAB 3: 계약·보증 체크리스트 & 법령 -->
+    <!-- TAB 4: 계약·보증 체크리스트 & 법령 -->
     <section id="tab-guide" class="hidden space-y-6">
       <!-- 2026.12.04 정정 안내 핵심 요약 카드 -->
       <div class="bg-amber-50/80 rounded-2xl border border-amber-200 shadow-sm p-5 space-y-4">
@@ -376,7 +702,7 @@
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
           <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
             <i data-lucide="clipboard-check" class="w-4 h-4 text-emerald-600"></i>
-            <span>설계·감리 계약 시 증권 발급 체크리스트</span>
+            <span>설계·감리·공사 계약 시 증권 발급 체크리스트</span>
           </h2>
           <ul class="space-y-3 text-sm text-slate-700">
             <li class="flex items-start gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200">
@@ -440,7 +766,7 @@
   </footer>
 
   <script>
-    // 확정 요율표 데이터 (손해배상책임공제 요율.pdf 기준, 단위: %, 적용기간 3년)
+    // 확정 요율표 데이터 (손해배상책임공제 요율.pdf 및 2026.12.04 정정 안내 기준, 단위: %, 기본 적용기간 3년)
     const RATE_DATA = {
       repair_gen: {
         label: '수리업 (일반 8개 업종)',
@@ -537,15 +863,17 @@
     };
 
     const SAMPLE_PROJECTS = [
-      { id: 1, name: 'OO서원 보수정비 실측설계용역', category: 'survey', netAmt: 100000000, days: 540 },
-      { id: 2, name: 'OO고택 지붕보수 비상주감리', category: 'sup_nonres', netAmt: 45000000, days: 365 },
-      { id: 3, name: 'OO사 대웅전 해체보수 책임감리', category: 'sup_resp', netAmt: 400000000, days: 730 }
+      { id: 1, name: 'OO서원 보수정비 실측설계용역', category: 'survey', mode: 'vat_exc', rawAmt: 100000000, supplyAmt: 100000000, excludedAmt: 0, govMat: 0, ownerGovMat: 0, netAmt: 100000000, days: 540 },
+      { id: 2, name: 'OO고택 지붕보수 비상주감리', category: 'sup_nonres', mode: 'vat_exc', rawAmt: 45000000, supplyAmt: 45000000, excludedAmt: 0, govMat: 0, ownerGovMat: 0, netAmt: 45000000, days: 365 },
+      { id: 3, name: 'OO사 대웅전 해체보수 책임감리', category: 'sup_resp', mode: 'vat_exc', rawAmt: 400000000, supplyAmt: 400000000, excludedAmt: 0, govMat: 0, ownerGovMat: 0, netAmt: 400000000, days: 730 }
     ];
 
     let projects = [];
     let chartInstance = null;
     let activeDivision = 'supervision';
     let listFilter = 'all';
+    let outputMode = 'single'; // 'single' (단건 세로 공식 산출서) | 'multi' (다건 가로 총괄표)
+    let editingProjectId = null;
 
     const DIVISION_META = {
       design: {
@@ -565,13 +893,50 @@
       }
     };
 
+    const MIN_FEE_ADD = 10000; // 최저공제료 10,000원 가산 (손해배상공제규칙 제35조제3항)
+
     function getDivisionByCategory(categoryKey) {
       if (categoryKey === 'survey') return 'design';
       if (categoryKey && categoryKey.startsWith('sup_')) return 'supervision';
       return 'construction';
     }
 
-    function setDivision(divKey) {
+    function setOutputMode(mode) {
+      outputMode = mode === 'multi' ? 'multi' : 'single';
+      document.body.setAttribute('data-print-mode', outputMode);
+      const styleEl = document.getElementById('dynamicPrintPageStyle');
+      if (styleEl) {
+        styleEl.textContent = outputMode === 'single'
+          ? '@media print { @page { size: A4 portrait; margin: 11mm; } }'
+          : '@media print { @page { size: A4 landscape; margin: 12mm; } }';
+      }
+      document.querySelectorAll('.output-mode-btn').forEach(btn => {
+        const on = btn.dataset.outputMode === outputMode;
+        btn.classList.toggle('bg-emerald-600', on);
+        btn.classList.toggle('text-white', on);
+        btn.classList.toggle('font-semibold', on);
+        btn.classList.toggle('text-slate-300', !on);
+        btn.classList.toggle('font-medium', !on);
+      });
+    }
+
+    function switchTab(target) {
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const on = b.dataset.tab === target;
+        b.classList.toggle('border-emerald-600', on);
+        b.classList.toggle('text-emerald-700', on);
+        b.classList.toggle('font-semibold', on);
+        b.classList.toggle('border-transparent', !on);
+        b.classList.toggle('text-slate-600', !on);
+        b.classList.toggle('font-medium', !on);
+      });
+      ['calc', 'preview', 'rates', 'guide'].forEach(t => {
+        const sec = document.getElementById(`tab-${t}`);
+        if (sec) sec.classList.toggle('hidden', t !== target);
+      });
+    }
+
+    function setDivision(divKey, preserveCategoryValue) {
       activeDivision = divKey;
       document.querySelectorAll('.div-btn').forEach(btn => {
         const isOn = btn.dataset.division === divKey;
@@ -588,7 +953,9 @@
         opt.hidden = !ok;
         opt.disabled = !ok;
       });
-      if (!allowed.includes(select.value)) {
+      if (preserveCategoryValue && allowed.includes(preserveCategoryValue)) {
+        select.value = preserveCategoryValue;
+      } else if (!allowed.includes(select.value)) {
         select.value = allowed[0];
       }
       updateCalculatorUI();
@@ -614,6 +981,26 @@
       } catch (e) {}
     }
 
+    function loadSavedContractorMeta() {
+      try {
+        const raw = localStorage.getItem('heritage_calc_contractor_meta_v3');
+        if (!raw) return;
+        const meta = JSON.parse(raw);
+        if (meta && typeof meta === 'object') {
+          if (meta.contractorName) document.getElementById('inputContractorName').value = meta.contractorName;
+          if (meta.authorName) document.getElementById('inputAuthorName').value = meta.authorName;
+        }
+      } catch (e) {}
+    }
+
+    function saveContractorMeta() {
+      try {
+        const contractorName = document.getElementById('inputContractorName').value.trim();
+        const authorName = document.getElementById('inputAuthorName').value.trim();
+        localStorage.setItem('heritage_calc_contractor_meta_v3', JSON.stringify({ contractorName, authorName }));
+      } catch (e) {}
+    }
+
     function parseNum(str) {
       const cleaned = String(str || '').replace(/[^0-9]/g, '');
       return cleaned ? parseInt(cleaned, 10) : 0;
@@ -621,6 +1008,27 @@
 
     function fmtWon(num) {
       return Math.round(num || 0).toLocaleString('ko-KR') + '원';
+    }
+
+    function parseYmd(ymd) {
+      if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return null;
+      const [y, m, d] = ymd.split('-').map(Number);
+      return new Date(Date.UTC(y, m - 1, d));
+    }
+
+    function formatYmdDot(ymd) {
+      if (!ymd || !/^\d{4}-\d{2}-\d{2}$/.test(ymd)) return '';
+      return ymd.replace(/-/g, '. ');
+    }
+
+    function addDaysToYmd(ymd, days) {
+      const dt = parseYmd(ymd);
+      if (!dt || !days || days < 1) return '';
+      dt.setUTCDate(dt.getUTCDate() + (days - 1));
+      const y = dt.getUTCFullYear();
+      const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      const d = String(dt.getUTCDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
     }
 
     function findBracket(categoryKey, netAmt) {
@@ -640,17 +1048,18 @@
       return 180;
     }
 
-    const MIN_FEE_ADD = 10000; // 최저공제료 10,000원 가산 (손해배상공제규칙 제35조제3항, 행정비용 보전)
-
     function calculateDeduction(categoryKey, netAmt, days) {
       const safeNet = Math.max(0, netAmt || 0);
       const safeDays = Math.max(1, days || 1);
       const bracket = findBracket(categoryKey, safeNet);
       const extraDays = safeDays > 1095 ? (safeDays - 1095) : 0;
       const extraYearsRatio = extraDays / 365;
-      const appliedRate = bracket ? (bracket.base + bracket.add * extraYearsRatio) : 0;
+      const extraRatePart = bracket ? (bracket.add * extraYearsRatio) : 0;
+      const appliedRate = bracket ? (bracket.base + extraRatePart) : 0;
       const rawFee = safeNet > 0 ? (safeNet * (appliedRate / 100) + MIN_FEE_ADD) : 0;
-      const fee = Math.floor((rawFee + 1e-6) / 10) * 10; // 원단위 절사 (부동소수점 오차 보정)
+      const fee = Math.floor((rawFee + 1e-6) / 10) * 10; // 원단위 절사 (부동소수점 보정)
+      const costVat = Math.round(fee * 0.1);
+      const costTotal = fee + costVat;
       const deductible = Math.min(Math.round(safeNet * 0.01), 10000000);
       return {
         bracketLabel: bracket ? bracket.label : '-',
@@ -658,8 +1067,11 @@
         addRate: bracket ? bracket.add : 0,
         extraDays,
         extraYearsRatio,
+        extraRatePart,
         appliedRate,
         fee,
+        costVat,
+        costTotal,
         deductible
       };
     }
@@ -670,58 +1082,231 @@
 
     function getCurrentInputValues() {
       const name = document.getElementById('inputProjectName').value.trim() || '미지정 사업';
+      const clientName = document.getElementById('inputClientName').value.trim();
+      const contractNo = document.getElementById('inputContractNo').value.trim();
+      const contractorName = document.getElementById('inputContractorName').value.trim();
+      const authorName = document.getElementById('inputAuthorName').value.trim();
       const category = document.getElementById('inputCategory').value;
       const mode = document.getElementById('inputAmountMode').value;
       const rawAmt = parseNum(document.getElementById('inputAmount').value);
+      const excludedAmt = parseNum(document.getElementById('inputExcludedAmt').value);
+      const excludedNote = document.getElementById('inputExcludedNote').value.trim();
       const isRepair = category.startsWith('repair_');
-      const govMat = isRepair ? parseNum(document.getElementById('inputGovMaterial').value) : 0; // 도급자 관급자재비 (포함)
-      const ownerGovMat = isRepair ? parseNum(document.getElementById('inputOwnerGovMaterial').value) : 0; // 관급자 관급자재비 (제외·참고)
+      const govMat = isRepair ? parseNum(document.getElementById('inputGovMaterial').value) : 0;
+      const ownerGovMat = isRepair ? parseNum(document.getElementById('inputOwnerGovMaterial').value) : 0;
+      const startDate = document.getElementById('inputStartDate').value || '';
+      const endDate = document.getElementById('inputEndDate').value || '';
       const days = Math.max(1, parseInt(document.getElementById('inputDays').value, 10) || 1);
-      const contractNet = mode === 'vat_inc' ? Math.round(rawAmt / 1.1) : rawAmt;
-      const netAmt = contractNet + govMat; // 관급자 관급자재비는 합산 제외
-      return { name, category, mode, rawAmt, govMat, ownerGovMat, days, netAmt };
+      const endorseNote = category === 'survey' ? document.getElementById('inputEndorseNote').value.trim() : '';
+
+      const supplyAmt = mode === 'vat_inc' ? Math.round(rawAmt / 1.1) : rawAmt;
+      const netAmt = Math.max(0, supplyAmt - excludedAmt + govMat);
+
+      return {
+        name,
+        clientName,
+        contractNo,
+        contractorName,
+        authorName,
+        category,
+        mode,
+        rawAmt,
+        supplyAmt,
+        excludedAmt,
+        excludedNote,
+        govMat,
+        ownerGovMat,
+        startDate,
+        endDate,
+        days,
+        endorseNote,
+        netAmt
+      };
+    }
+
+    function syncDatesToDays() {
+      const sVal = document.getElementById('inputStartDate').value;
+      const eVal = document.getElementById('inputEndDate').value;
+      const sDt = parseYmd(sVal);
+      const eDt = parseYmd(eVal);
+      if (sDt && eDt) {
+        if (eDt >= sDt) {
+          const diffDays = Math.round((eDt - sDt) / 86400000) + 1; // 초일 산입
+          document.getElementById('inputDays').value = diffDays;
+        } else {
+          showToast('완료예정일이 착수일보다 빠릅니다. 날짜를 확인해 주세요.');
+        }
+      }
+      updateCalculatorUI();
+    }
+
+    function syncDaysToEndDate() {
+      const sVal = document.getElementById('inputStartDate').value;
+      const days = Math.max(1, parseInt(document.getElementById('inputDays').value, 10) || 1);
+      if (parseYmd(sVal)) {
+        document.getElementById('inputEndDate').value = addDaysToYmd(sVal, days);
+      }
+      updateCalculatorUI();
     }
 
     function updateCalculatorUI() {
       const val = getCurrentInputValues();
-      const govWrap = document.getElementById('govMaterialWrap');
-      if (val.category.startsWith('repair_')) {
-        govWrap.classList.remove('hidden');
-      } else {
-        govWrap.classList.add('hidden');
-      }
+      const isRepair = val.category.startsWith('repair_');
+      const isSurvey = val.category === 'survey';
+
+      document.getElementById('govMaterialWrap').classList.toggle('hidden', !isRepair);
+      document.getElementById('endorsePeriodWrap').classList.toggle('hidden', !isSurvey);
 
       const helpText = document.getElementById('amountHelpText');
       helpText.textContent = val.mode === 'vat_inc'
-        ? 'VAT 포함 금액 입력 시 1.1로 나누어 순계약금액을 자동 산출합니다.'
-        : '부가가치세 및 공제료를 제외한 순계약금액을 그대로 적용합니다.';
+        ? `VAT 포함 ${fmtWon(val.rawAmt)} ÷ 1.1 = 기준 공급가액 ${fmtWon(val.supplyAmt)}`
+        : `VAT 제외 공급가액 ${fmtWon(val.supplyAmt)} 직접 적용`;
 
       const approxMonths = (val.days / 30).toFixed(1);
       const approxYears = (val.days / 365).toFixed(2);
       document.getElementById('daysHelpText').textContent = `약 ${approxMonths}개월 (${approxYears}년) 자동 환산`;
 
-      const res = calculateDeduction(val.category, val.netAmt, val.days);
+      const hasValidDates = parseYmd(val.startDate) && parseYmd(val.endDate) && parseYmd(val.endDate) >= parseYmd(val.startDate);
+      const dateSpanText = hasValidDates
+        ? `${formatYmdDot(val.startDate)} ~ ${formatYmdDot(val.endDate)}`
+        : '착수·완료일 미지정 (일수 직접 적용)';
 
+      document.getElementById('dateRangeBadge').textContent = hasValidDates
+        ? `${dateSpanText} (초일 산입)`
+        : '날짜 선택 시 초일 산입(+1일) 자동 계산';
+
+      const res = calculateDeduction(val.category, val.netAmt, val.days);
       const rateStr = fmtRate(res.appliedRate, res.extraDays);
+
       document.getElementById('kpiFee').textContent = fmtWon(res.fee);
       document.getElementById('kpiRateText').textContent = `적용요율 ${rateStr}% (+1만원·절사)`;
+      document.getElementById('kpiFeeVatInc').textContent = `원가반영(VAT포함): ${fmtWon(res.costTotal)}`;
       document.getElementById('kpiNetAmt').textContent = fmtWon(val.netAmt);
       document.getElementById('kpiBracket').textContent = val.ownerGovMat > 0
-        ? `구간: ${res.bracketLabel} (관급자재 ${fmtWon(val.ownerGovMat)} 제외)`
+        ? `구간: ${res.bracketLabel} (관급자재 제외됨)`
         : `구간: ${res.bracketLabel}`;
+
+      const breakdownParts = [`공급 ${fmtWon(val.supplyAmt)}`];
+      if (val.excludedAmt > 0) breakdownParts.push(`제외 -${fmtWon(val.excludedAmt)}`);
+      if (isRepair && val.govMat > 0) breakdownParts.push(`도급관급 +${fmtWon(val.govMat)}`);
+      document.getElementById('kpiSupplyBreakdown').textContent = breakdownParts.join(' ');
+
       document.getElementById('kpiDeductible').textContent = fmtWon(res.deductible);
       document.getElementById('kpiPeriod').textContent = `${val.days.toLocaleString('ko-KR')}일`;
       document.getElementById('kpiExtraYears').textContent = res.extraDays > 0
-        ? `약 ${approxMonths}개월 · 3년 초과 +${res.extraDays.toLocaleString('ko-KR')}일 일할 가산`
+        ? `약 ${approxMonths}개월 · 3년 초과 +${res.extraDays.toLocaleString('ko-KR')}일 일할`
         : `약 ${approxMonths}개월 · 기본 3년(1,095일) 이내`;
+      document.getElementById('kpiDateSpan').textContent = dateSpanText;
 
       document.getElementById('formulaDetail').textContent = res.extraDays > 0
         ? `산출식: {${fmtWon(val.netAmt)} × [${res.baseRate.toFixed(3)}% + (${res.addRate.toFixed(3)}% × ${res.extraDays}일/365)]} + 10,000원 → 원단위 절사 = ${fmtWon(res.fee)}`
         : `산출식: [${fmtWon(val.netAmt)} × ${res.baseRate.toFixed(3)}%] + 10,000원 → 원단위 절사 = ${fmtWon(res.fee)}`;
 
+      document.getElementById('costSheetFee').textContent = fmtWon(res.fee);
+      document.getElementById('costSheetVat').textContent = fmtWon(res.costVat);
+      document.getElementById('costSheetTotal').textContent = fmtWon(res.costTotal);
+      document.getElementById('multiPrintAuthor').textContent = val.authorName || '________________';
+
       renderComparisonChart(val.netAmt, val.days, val.category);
       renderRateTables(val.category, res.bracketLabel);
+      renderSingleSubmissionPreview(val, res, hasValidDates);
       if (projects.length === 0) renderPrintApplicableRates([]);
+    }
+
+    function renderSingleSubmissionPreview(val, res, hasValidDates) {
+      const todayStr = new Date().toLocaleDateString('ko-KR');
+      const divLabel = DIVISION_META[getDivisionByCategory(val.category)].label;
+      const catData = RATE_DATA[val.category];
+      const catLabel = catData ? catData.label : val.category;
+      const isRepair = val.category.startsWith('repair_');
+      const isSurvey = val.category === 'survey';
+      const approxMonths = (val.days / 30).toFixed(1);
+      const rateStr = fmtRate(res.appliedRate, res.extraDays);
+
+      document.getElementById('docIssueDate').textContent = todayStr;
+      document.getElementById('docContractNoLine').textContent = val.contractNo ? `계약(공고)번호: ${val.contractNo}` : '계약(공고)번호: -';
+      document.getElementById('docProjectName').textContent = val.name;
+      document.getElementById('docClientName').textContent = val.clientName || '(미기재)';
+      document.getElementById('docContractorName').textContent = val.contractorName || '(미기재)';
+      document.getElementById('docCategoryLabel').textContent = `[${divLabel}] ${catLabel}`;
+
+      const periodStr = hasValidDates
+        ? `${formatYmdDot(val.startDate)} ~ ${formatYmdDot(val.endDate)} (총 ${val.days.toLocaleString('ko-KR')}일 / 약 ${approxMonths}개월, 초일 산입)`
+        : `총 ${val.days.toLocaleString('ko-KR')}일 (약 ${approxMonths}개월)`;
+      document.getElementById('docPeriodText').textContent = periodStr;
+
+      const endorseRow = document.getElementById('docEndorseRow');
+      if (isSurvey && val.endorseNote) {
+        endorseRow.classList.remove('hidden');
+        document.getElementById('docEndorseText').textContent = val.endorseNote;
+      } else {
+        endorseRow.classList.add('hidden');
+      }
+
+      document.getElementById('docSupplyAmt').textContent = fmtWon(val.supplyAmt);
+      document.getElementById('docSupplyBasis').textContent = val.mode === 'vat_inc'
+        ? `총계약금액(VAT 포함 ${fmtWon(val.rawAmt)}) ÷ 1.1 역산 공급가액`
+        : '부가가치세 제외 공급가액 직접 적용';
+
+      document.getElementById('docExcludedAmt').textContent = val.excludedAmt > 0 ? `-${fmtWon(val.excludedAmt)}` : '0원';
+      document.getElementById('docExcludedBasis').textContent = val.excludedNote
+        ? val.excludedNote
+        : '재해예방기술지도비(산안법 제73조), 기포함 공제료, 분리발주분 등 제외';
+
+      document.getElementById('docGovMatRow').classList.toggle('hidden', !isRepair);
+      document.getElementById('docOwnerGovMatRow').classList.toggle('hidden', !isRepair);
+      document.getElementById('docGovMatAmt').textContent = val.govMat > 0 ? `+${fmtWon(val.govMat)}` : '0원';
+      document.getElementById('docOwnerGovMatAmt').textContent = fmtWon(val.ownerGovMat);
+      document.getElementById('docNetAmt').textContent = fmtWon(val.netAmt);
+
+      document.getElementById('docBaseRate').textContent = `${res.baseRate.toFixed(3)}%`;
+      document.getElementById('docBracketText').textContent = `적용 구간: ${res.bracketLabel} (${catData ? catData.note : ''})`;
+      document.getElementById('docExtraRate').textContent = res.extraDays > 0
+        ? `+${res.extraRatePart.toFixed(4)}%`
+        : '0.000% (해당 없음)';
+      document.getElementById('docExtraBasis').textContent = res.extraDays > 0
+        ? `3년(1,095일) 초과 ${res.extraDays.toLocaleString('ko-KR')}일 × 연 가산요율 ${res.addRate.toFixed(3)}% ÷ 365일`
+        : '기본 적용기간 3년(1,095일) 이내 가산 없음';
+      document.getElementById('docAppliedRate').textContent = `${rateStr}%`;
+      document.getElementById('docFinalFee').textContent = fmtWon(res.fee);
+      document.getElementById('docFinalFormula').textContent =
+        `[${fmtWon(val.netAmt)} × ${rateStr}%] + 10,000원 → 원단위 절사`;
+      document.getElementById('docCostVat').textContent = fmtWon(res.costVat);
+      document.getElementById('docCostTotal').textContent = fmtWon(res.costTotal);
+      document.getElementById('docDeductible').textContent = fmtWon(res.deductible);
+
+      document.getElementById('docBottomClient').textContent = val.clientName
+        ? `제출처: ${val.clientName} 귀하`
+        : '제출처: 발주기관 귀하';
+      document.getElementById('docBottomAuthor').textContent = val.authorName || '________________';
+
+      // 해당 업종 요율표 발췌 렌더링
+      if (catData) {
+        const rows = catData.brackets.map(b => {
+          const hit = b.label === res.bracketLabel;
+          return `
+            <tr style="${hit ? 'background-color:#ecfdf5;font-weight:700;color:#065f46;' : ''}">
+              <td>${b.label}${hit ? '  ✓ [적용 구간]' : ''}</td>
+              <td class="text-right tabular-nums">${b.base.toFixed(3)}%</td>
+              <td class="text-right tabular-nums">${b.add.toFixed(3)}%</td>
+              <td class="text-center">3년 (1,095일)</td>
+            </tr>
+          `;
+        }).join('');
+        document.getElementById('docSingleRateTableWrap').innerHTML = `
+          <table class="w-full text-[11px] doc-table border-collapse">
+            <thead class="bg-slate-100 text-slate-700">
+              <tr>
+                <th class="text-left font-semibold">${escapeHtml(catData.label)} 금액 구간</th>
+                <th class="text-right font-semibold">기본요율</th>
+                <th class="text-right font-semibold">3년 초과 가산요율</th>
+                <th class="text-center font-semibold">기본 적용기간</th>
+              </tr>
+            </thead>
+            <tbody>${rows}</tbody>
+          </table>
+        `;
+      }
     }
 
     function renderComparisonChart(netAmt, days, activeCategory) {
@@ -741,7 +1326,7 @@
         data: {
           labels,
           datasets: [{
-            label: '예상 공제료 (원)',
+            label: '납부 예상 공제료 (원)',
             data: fees,
             backgroundColor: colors,
             borderRadius: 6,
@@ -771,10 +1356,64 @@
       });
     }
 
+    function setEditModeUI(projectObj) {
+      const badge = document.getElementById('formModeBadge');
+      const btnLabel = document.getElementById('btnAddProjectLabel');
+      const cancelBtn = document.getElementById('btnCancelEdit');
+      const card = document.getElementById('inputFormCard');
+
+      if (projectObj) {
+        editingProjectId = projectObj.id;
+        badge.textContent = '항목 수정 모드';
+        badge.className = 'text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold';
+        btnLabel.textContent = '수정 내용 반영';
+        cancelBtn.classList.remove('hidden');
+        card.classList.add('ring-2', 'ring-amber-400');
+
+        document.getElementById('inputProjectName').value = projectObj.name || '';
+        document.getElementById('inputClientName').value = projectObj.clientName || '';
+        document.getElementById('inputContractNo').value = projectObj.contractNo || '';
+        if (projectObj.contractorName) document.getElementById('inputContractorName').value = projectObj.contractorName;
+        if (projectObj.authorName) document.getElementById('inputAuthorName').value = projectObj.authorName;
+
+        const mode = projectObj.mode || 'vat_exc';
+        document.getElementById('inputAmountMode').value = mode;
+        const rawAmt = projectObj.rawAmt != null ? projectObj.rawAmt : (projectObj.netAmt || 0);
+        document.getElementById('inputAmount').value = Number(rawAmt).toLocaleString('ko-KR');
+        document.getElementById('inputExcludedAmt').value = Number(projectObj.excludedAmt || 0).toLocaleString('ko-KR');
+        document.getElementById('inputExcludedNote').value = projectObj.excludedNote || '';
+        document.getElementById('inputGovMaterial').value = Number(projectObj.govMat || 0).toLocaleString('ko-KR');
+        document.getElementById('inputOwnerGovMaterial').value = Number(projectObj.ownerGovMat || 0).toLocaleString('ko-KR');
+        document.getElementById('inputStartDate').value = projectObj.startDate || '';
+        document.getElementById('inputEndDate').value = projectObj.endDate || '';
+        document.getElementById('inputDays').value = getProjectDays(projectObj);
+        if (projectObj.endorseNote) document.getElementById('inputEndorseNote').value = projectObj.endorseNote;
+
+        if (projectObj.excludedAmt > 0) {
+          document.getElementById('excludedDetailBox').open = true;
+        }
+        if (projectObj.clientName || projectObj.contractNo) {
+          document.getElementById('docMetaDetails').open = true;
+        }
+
+        const divKey = getDivisionByCategory(projectObj.category);
+        setDivision(divKey, projectObj.category);
+      } else {
+        editingProjectId = null;
+        badge.textContent = '실시간 산출';
+        badge.className = 'text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium';
+        btnLabel.textContent = '산출 목록에 추가';
+        cancelBtn.classList.add('hidden');
+        card.classList.remove('ring-2', 'ring-amber-400');
+      }
+      renderProjectTable();
+    }
+
     function renderProjectTable() {
       const tbody = document.getElementById('projectTableBody');
       let sumNet = 0;
       let sumFee = 0;
+      let sumFeeVat = 0;
 
       const summary = {
         design: { count: 0, fee: 0 },
@@ -797,7 +1436,7 @@
         : projects.filter(p => getDivisionByCategory(p.category) === listFilter);
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-slate-400">해당 구분에 등록된 프로젝트가 없습니다.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="10" class="px-4 py-8 text-center text-slate-400">해당 구분에 등록된 프로젝트가 없습니다.</td></tr>';
       } else {
         tbody.innerHTML = filtered.map(p => {
           const pDays = getProjectDays(p);
@@ -805,19 +1444,33 @@
           const divMeta = DIVISION_META[divKey];
           const calc = calculateDeduction(p.category, p.netAmt, pDays);
           const catLabel = RATE_DATA[p.category] ? RATE_DATA[p.category].label : p.category;
+          const isEditing = editingProjectId === p.id;
+          const dateSub = (p.startDate && p.endDate)
+            ? `<div class="text-[10.5px] text-slate-400">${escapeHtml(p.startDate)} ~ ${escapeHtml(p.endDate)}</div>`
+            : '';
+
           sumNet += p.netAmt;
           sumFee += calc.fee;
+          sumFeeVat += calc.costTotal;
           return `
-            <tr class="hover:bg-slate-50/70">
-              <td class="px-4 py-3 text-center"><span class="inline-block px-2 py-0.5 rounded-md text-xs font-semibold ${divMeta.badgeClass}">${divMeta.label}</span></td>
-              <td class="px-4 py-3 font-medium text-slate-900">${escapeHtml(p.name)}</td>
-              <td class="px-4 py-3 text-slate-600 text-xs">${escapeHtml(catLabel)}</td>
-              <td class="px-4 py-3 text-right tabular-nums">${fmtWon(p.netAmt)}</td>
-              <td class="px-4 py-3 text-center tabular-nums">${pDays.toLocaleString('ko-KR')}일 <span class="text-xs text-slate-500">(약 ${(pDays / 30).toFixed(1)}개월)</span></td>
-              <td class="px-4 py-3 text-right tabular-nums">${fmtRate(calc.appliedRate, calc.extraDays)}%</td>
-              <td class="px-4 py-3 text-right font-bold text-emerald-700 tabular-nums">${fmtWon(calc.fee)}</td>
-              <td class="px-4 py-3 text-right text-slate-600 tabular-nums">${fmtWon(calc.deductible)}</td>
-              <td class="px-4 py-3 text-center no-print">
+            <tr class="${isEditing ? 'bg-amber-50/80' : 'hover:bg-slate-50/70'}">
+              <td class="px-3 py-3 text-center"><span class="inline-block px-2 py-0.5 rounded-md text-xs font-semibold ${divMeta.badgeClass}">${divMeta.label}</span></td>
+              <td class="px-3 py-3 font-medium text-slate-900">
+                <div>${escapeHtml(p.name)}</div>
+                ${p.clientName ? `<div class="text-[11px] text-slate-400">발주: ${escapeHtml(p.clientName)}</div>` : ''}
+              </td>
+              <td class="px-3 py-3 text-slate-600 text-xs">${escapeHtml(catLabel)}</td>
+              <td class="px-3 py-3 text-right tabular-nums">${fmtWon(p.netAmt)}</td>
+              <td class="px-3 py-3 text-center tabular-nums">
+                <div>${pDays.toLocaleString('ko-KR')}일 <span class="text-xs text-slate-500">(${(pDays / 30).toFixed(1)}월)</span></div>
+                ${dateSub}
+              </td>
+              <td class="px-3 py-3 text-right tabular-nums">${fmtRate(calc.appliedRate, calc.extraDays)}%</td>
+              <td class="px-3 py-3 text-right font-bold text-emerald-700 tabular-nums">${fmtWon(calc.fee)}</td>
+              <td class="px-3 py-3 text-right font-medium text-slate-700 tabular-nums">${fmtWon(calc.costTotal)}</td>
+              <td class="px-3 py-3 text-right text-slate-600 tabular-nums">${fmtWon(calc.deductible)}</td>
+              <td class="px-3 py-3 text-center no-print whitespace-nowrap">
+                <button type="button" data-edit-id="${p.id}" class="edit-row-btn text-xs text-emerald-700 hover:text-emerald-900 font-semibold px-2 py-1 rounded hover:bg-emerald-50">수정</button>
                 <button type="button" data-delete-id="${p.id}" class="delete-row-btn text-xs text-rose-600 hover:text-rose-800 font-medium px-2 py-1 rounded hover:bg-rose-50">삭제</button>
               </td>
             </tr>
@@ -828,6 +1481,7 @@
       document.getElementById('totalCount').textContent = filtered.length;
       document.getElementById('totalNetAmt').textContent = fmtWon(sumNet);
       document.getElementById('totalFee').textContent = fmtWon(sumFee);
+      document.getElementById('totalFeeVat').textContent = fmtWon(sumFeeVat);
       renderPrintApplicableRates(filtered);
     }
 
@@ -873,7 +1527,7 @@
             </div>
             <table>
               <thead>
-                <tr style="background-color:#f1f5f9;">
+                <tr style="background-color:#f8fafc;">
                   <th style="text-align:left;">계약금액 구간</th>
                   <th style="text-align:right;">기본요율</th>
                   <th style="text-align:right;">3년 초과 가산요율</th>
@@ -942,7 +1596,7 @@
     }
 
     function escapeHtml(str) {
-      return String(str)
+      return String(str || '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
@@ -957,43 +1611,71 @@
       window.__toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
     }
 
-    async function exportExcel() {
+    // 확정요율표 시트 셀 좌표를 직접 참조하는 100% 호환 중첩 IF 엑셀 수식 생성기
+    function buildExcelLookupFormula(catKey, netCellRef, rateRowMap, targetColLetter) {
+      const rows = rateRowMap[catKey];
+      if (!rows || rows.length === 0) return '0';
+      let expr = `확정요율표!$${targetColLetter}$${rows[rows.length - 1].row}`;
+      for (let i = rows.length - 2; i >= 0; i--) {
+        const r = rows[i];
+        const op = r.inclusiveMax ? '<=' : '<';
+        expr = `IF(${netCellRef}${op}확정요율표!$D$${r.row},확정요율표!$${targetColLetter}$${r.row},${expr})`;
+      }
+      return expr;
+    }
+
+    function styleRangeBorder(ws, r1, c1, r2, c2, borderObj) {
+      for (let r = r1; r <= r2; r++) {
+        const row = ws.getRow(r);
+        for (let c = c1; c <= c2; c++) {
+          row.getCell(c).border = borderObj;
+        }
+      }
+    }
+
+    async function exportExcel(forcedMode) {
+      const activeMode = forcedMode || outputMode;
+      const cur = getCurrentInputValues();
+      const curCalc = calculateDeduction(cur.category, cur.netAmt, cur.days);
+
       const targetList = listFilter === 'all'
         ? projects
         : projects.filter(p => getDivisionByCategory(p.category) === listFilter);
 
-      let sourceItems = targetList.map(p => ({
-        name: p.name,
-        category: p.category,
-        netAmt: p.netAmt,
-        days: getProjectDays(p)
-      }));
+      let sourceItems = targetList.map(p => {
+        const pDays = getProjectDays(p);
+        const supplyAmt = p.supplyAmt != null ? p.supplyAmt : p.netAmt;
+        const excludedAmt = p.excludedAmt || 0;
+        const govMat = p.govMat || 0;
+        const netAmt = Math.max(0, supplyAmt - excludedAmt + govMat);
+        return {
+          name: p.name,
+          clientName: p.clientName || '',
+          category: p.category,
+          supplyAmt,
+          excludedAmt,
+          govMat,
+          netAmt,
+          startDate: p.startDate || '',
+          endDate: p.endDate || '',
+          days: pDays
+        };
+      });
 
       if (sourceItems.length === 0) {
-        const cur = getCurrentInputValues();
         sourceItems = [{
           name: cur.name,
+          clientName: cur.clientName,
           category: cur.category,
+          supplyAmt: cur.supplyAmt,
+          excludedAmt: cur.excludedAmt,
+          govMat: cur.govMat,
           netAmt: cur.netAmt,
+          startDate: cur.startDate,
+          endDate: cur.endDate,
           days: cur.days
         }];
       }
-
-      const dataRows = sourceItems.map((item, idx) => {
-        const calc = calculateDeduction(item.category, item.netAmt, item.days);
-        return {
-          no: idx + 1,
-          division: DIVISION_META[getDivisionByCategory(item.category)].label,
-          name: item.name,
-          typeLabel: RATE_DATA[item.category]?.label || item.category,
-          netAmt: item.netAmt,
-          days: item.days,
-          months: Number((item.days / 30).toFixed(1)),
-          appliedRate: calc.appliedRate,
-          fee: calc.fee,
-          deductible: calc.deductible
-        };
-      });
 
       const todayDisplay = new Date().toLocaleDateString('ko-KR');
       const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -1001,151 +1683,66 @@
       if (typeof ExcelJS !== 'undefined') {
         try {
           const wb = new ExcelJS.Workbook();
-          wb.creator = '국가유산수리 손해배상책임공제 계산 대시보드';
+          wb.creator = '국가유산수리 손해배상책임공제 계산 대시보드 v3.0';
           wb.created = new Date();
 
-          const ws = wb.addWorksheet('공제료 산출내역', {
-            pageSetup: {
-              paperSize: 9,
-              orientation: 'landscape',
-              fitToPage: true,
-              fitToWidth: 1,
-              fitToHeight: 0,
-              horizontalCentered: true,
-              margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
-            }
-          });
+          const thinBorder = {
+            top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+            right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+          };
 
-          ws.columns = [
-            { width: 7 },
-            { width: 9 },
-            { width: 34 },
-            { width: 24 },
-            { width: 17 },
-            { width: 12 },
-            { width: 11 },
-            { width: 12 },
-            { width: 17 },
-            { width: 17 }
-          ];
-
-          // 제목 & 부제
-          ws.mergeCells('A1:J1');
-          const titleCell = ws.getCell('A1');
-          titleCell.value = '국가유산수리 손해배상책임공제료 산출내역서';
-          titleCell.font = { name: '맑은 고딕', size: 15, bold: true, color: { argb: 'FF0F172A' } };
-          titleCell.alignment = { horizontal: 'center', vertical: 'middle' };
-          ws.getRow(1).height = 30;
-
-          ws.mergeCells('A2:J2');
-          const subCell = ws.getCell('A2');
-          subCell.value = `근거: 「국가유산수리 등에 관한 법률」 제34조·제34조의2, 고시 제2026-149호, 2026.12.04 정정 안내(국가유산청 수리기술과-5903)   |   출력일: ${todayDisplay}`;
-          subCell.font = { name: '맑은 고딕', size: 9, color: { argb: 'FF475569' } };
-          subCell.alignment = { horizontal: 'right', vertical: 'middle' };
-          ws.getRow(2).height = 18;
-
-          ws.getRow(3).height = 8;
-
-          // 헤더 행 (4행)
-          const headers = ['순번', '구분', '사업명 / 계약명', '세부 유형', '순계약금액(원)', '가입기간(일)', '환산(개월)', '적용요율(%)', '예상 공제료(원)', '자기부담금 상한(원)'];
-          const headerRow = ws.getRow(4);
-          headerRow.height = 26;
-          headers.forEach((h, i) => {
-            const c = headerRow.getCell(i + 1);
-            c.value = h;
-            c.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
-            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
-            c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
-            c.border = {
-              top: { style: 'thin', color: { argb: 'FF1E293B' } },
-              bottom: { style: 'thin', color: { argb: 'FF1E293B' } },
-              left: { style: 'thin', color: { argb: 'FF475569' } },
-              right: { style: 'thin', color: { argb: 'FF475569' } }
-            };
-          });
-
-          const startRow = 5;
-          dataRows.forEach((r, idx) => {
-            const rowNum = startRow + idx;
-            const row = ws.getRow(rowNum);
-            row.height = 22;
-            const vals = [
-              r.no,
-              r.division,
-              r.name,
-              r.typeLabel,
-              r.netAmt,
-              r.days,
-              r.months,
-              r.appliedRate,
-              { formula: `IF(E${rowNum}>0,ROUNDDOWN(E${rowNum}*(H${rowNum}/100)+10000,-1),0)`, result: r.fee },
-              { formula: `MIN(ROUND(E${rowNum}*0.01,0),10000000)`, result: r.deductible }
-            ];
-            vals.forEach((v, colIdx) => {
-              const c = row.getCell(colIdx + 1);
-              c.value = v;
-              c.font = { name: '맑은 고딕', size: 10, color: { argb: 'FF0F172A' }, bold: colIdx === 8 };
-              if (idx % 2 === 1) {
-                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
-              }
-              c.border = {
-                top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
-              };
-              if (colIdx === 0 || colIdx === 1 || colIdx === 5 || colIdx === 6) {
-                c.alignment = { horizontal: 'center', vertical: 'middle' };
-              } else if (colIdx === 2 || colIdx === 3) {
-                c.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
-              } else {
-                c.alignment = { horizontal: 'right', vertical: 'middle' };
-              }
-              if (colIdx === 4 || colIdx === 5 || colIdx === 8 || colIdx === 9) {
-                c.numFmt = '#,##0';
-              } else if (colIdx === 6) {
-                c.numFmt = '0.0';
-              } else if (colIdx === 7) {
-                c.numFmt = '0.000';
+          // 선택된 모드에 따라 첫 번째 시트 순서 결정 (세 시트 모두 생성하여 100% 연동)
+          let wsSingle, wsMulti, wsRates;
+          if (activeMode === 'single') {
+            wsSingle = wb.addWorksheet('공식_산출근거서', {
+              pageSetup: {
+                paperSize: 9,
+                orientation: 'portrait',
+                fitToPage: true,
+                fitToWidth: 1,
+                fitToHeight: 1,
+                horizontalCentered: true,
+                margins: { left: 0.45, right: 0.45, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
               }
             });
-          });
-
-          // 합계 행
-          const endRow = startRow + dataRows.length - 1;
-          const totalRowIdx = endRow + 1;
-          const totalRow = ws.getRow(totalRowIdx);
-          totalRow.height = 24;
-          ws.mergeCells(`A${totalRowIdx}:D${totalRowIdx}`);
-          totalRow.getCell(1).value = `합 계 (총 ${dataRows.length}건)`;
-          totalRow.getCell(5).value = { formula: `SUM(E${startRow}:E${endRow})` };
-          totalRow.getCell(9).value = { formula: `SUM(I${startRow}:I${endRow})` };
-
-          for (let colIdx = 0; colIdx < 10; colIdx++) {
-            const c = totalRow.getCell(colIdx + 1);
-            c.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: colIdx === 8 ? 'FF047857' : 'FF0F172A' } };
-            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
-            c.border = {
-              top: { style: 'medium', color: { argb: 'FF334155' } },
-              bottom: { style: 'medium', color: { argb: 'FF334155' } },
-              left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-              right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
-            };
-            c.alignment = { horizontal: colIdx === 0 ? 'center' : 'right', vertical: 'middle' };
-            if (colIdx === 4 || colIdx === 8) {
-              c.numFmt = '#,##0';
-            }
+            wsMulti = wb.addWorksheet('다건_총괄내역서', {
+              pageSetup: {
+                paperSize: 9,
+                orientation: 'landscape',
+                fitToPage: true,
+                fitToWidth: 1,
+                fitToHeight: 0,
+                horizontalCentered: true,
+                margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 }
+              }
+            });
+          } else {
+            wsMulti = wb.addWorksheet('다건_총괄내역서', {
+              pageSetup: {
+                paperSize: 9,
+                orientation: 'landscape',
+                fitToPage: true,
+                fitToWidth: 1,
+                fitToHeight: 0,
+                horizontalCentered: true,
+                margins: { left: 0.35, right: 0.35, top: 0.45, bottom: 0.45, header: 0.2, footer: 0.2 }
+              }
+            });
+            wsSingle = wb.addWorksheet('공식_산출근거서', {
+              pageSetup: {
+                paperSize: 9,
+                orientation: 'portrait',
+                fitToPage: true,
+                fitToWidth: 1,
+                fitToHeight: 1,
+                horizontalCentered: true,
+                margins: { left: 0.45, right: 0.45, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
+              }
+            });
           }
-
-          // 하단 안내
-          const noteRowIdx = totalRowIdx + 2;
-          ws.mergeCells(`A${noteRowIdx}:J${noteRowIdx}`);
-          const noteCell = ws.getCell(`A${noteRowIdx}`);
-          noteCell.value = '※ 2026.12.04 정정(수리기술과-5903): 공제가입금액에 도급자 관급자재비 포함·관급자 관급자재비 제외 | 최저공제료 10,000원 가산·원단위 절사 | 3년 초과 일할계산(초과일수/365) | 원가계산서 총국가유산수리원가 하단 계상(부가세 산정 대상)';
-          noteCell.font = { name: '맑은 고딕', size: 8.5, color: { argb: 'FF64748B' } };
-
-          // 시트 2: 확정요율표
-          const ws2 = wb.addWorksheet('확정요율표', {
+          wsRates = wb.addWorksheet('확정요율표', {
             pageSetup: {
               paperSize: 9,
               orientation: 'landscape',
@@ -1154,104 +1751,525 @@
               fitToHeight: 0
             }
           });
-          ws2.columns = [
-            { width: 24 }, { width: 38 }, { width: 22 }, { width: 13 }, { width: 14 }, { width: 14 }
-          ];
-          ws2.mergeCells('A1:F1');
-          ws2.getCell('A1').value = '국가유산수리 손해배상책임공제 확정 요율표 (2026. 12. 4. 정정 안내 반영)';
-          ws2.getCell('A1').font = { name: '맑은 고딕', size: 13, bold: true };
-          ws2.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
-          ws2.getRow(1).height = 26;
 
-          const h2 = ['업종 / 유형', '비고', '계약금액 구간', '기본요율(%)', '초과 가산요율(%)', '기본적용기간(년)'];
-          const hr2 = ws2.getRow(3);
-          hr2.height = 24;
-          h2.forEach((h, i) => {
-            const c = hr2.getCell(i + 1);
+          // 1) 확정요율표 시트 구성 및 행 번호 매핑 (동적 수식 참조용)
+          wsRates.columns = [
+            { width: 14 }, { width: 24 }, { width: 36 }, { width: 18 }, { width: 22 }, { width: 13 }, { width: 15 }, { width: 14 }
+          ];
+          wsRates.mergeCells('A1:H1');
+          wsRates.getCell('A1').value = '국가유산수리 손해배상책임공제 확정 요율표 (2026. 12. 4. 정정 안내 반영)';
+          wsRates.getCell('A1').font = { name: '맑은 고딕', size: 13, bold: true, color: { argb: 'FF0F172A' } };
+          wsRates.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+          wsRates.getRow(1).height = 26;
+
+          const hRates = ['코드', '업종 / 유형', '적용 비고', '구간 상한액(원)', '계약금액 구간', '기본요율(%)', '3년초과 가산(%)', '기본기간(년)'];
+          const hrRates = wsRates.getRow(3);
+          hrRates.height = 24;
+          hRates.forEach((h, i) => {
+            const c = hrRates.getCell(i + 1);
             c.value = h;
-            c.font = { name: '맑은 고딕', size: 10, bold: true, color: { argb: 'FFFFFFFF' } };
+            c.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
             c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
             c.alignment = { horizontal: 'center', vertical: 'middle' };
-            c.border = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+            c.border = thinBorder;
           });
 
-          let r2Idx = 4;
-          Object.values(RATE_DATA).forEach(cat => {
+          const rateRowMap = {};
+          let rIdx = 4;
+          Object.entries(RATE_DATA).forEach(([catKey, cat]) => {
+            rateRowMap[catKey] = [];
             cat.brackets.forEach(b => {
-              const row = ws2.getRow(r2Idx++);
+              const rowNum = rIdx++;
+              const maxVal = Number.isFinite(b.max) ? b.max : 999999999999;
+              rateRowMap[catKey].push({ row: rowNum, inclusiveMax: b.inclusiveMax });
+              const row = wsRates.getRow(rowNum);
               row.height = 20;
-              [cat.label, cat.note, b.label, b.base, b.add, 3].forEach((v, ci) => {
+              [catKey, cat.label, cat.note, maxVal, b.label, b.base, b.add, 3].forEach((v, ci) => {
                 const c = row.getCell(ci + 1);
                 c.value = v;
                 c.font = { name: '맑은 고딕', size: 9.5 };
-                c.border = {
-                  top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                  bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                  left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
-                  right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+                c.border = thinBorder;
+                c.alignment = {
+                  horizontal: ci === 3 || ci === 5 || ci === 6 ? 'right' : (ci === 0 || ci === 7 ? 'center' : 'left'),
+                  vertical: 'middle'
                 };
-                c.alignment = { horizontal: ci >= 3 ? (ci === 5 ? 'center' : 'right') : 'left', vertical: 'middle' };
-                if (ci === 3 || ci === 4) c.numFmt = '0.000';
+                if (ci === 3) c.numFmt = '#,##0';
+                if (ci === 5 || ci === 6) c.numFmt = '0.000';
               });
             });
           });
+
+          // 2) 단건 공식 산출근거서 시트 (A4 세로, 100% 동적 엑셀 수식)
+          wsSingle.columns = [
+            { width: 18 }, { width: 20 }, { width: 18 }, { width: 22 }, { width: 30 }
+          ];
+          wsSingle.mergeCells('A1:E1');
+          wsSingle.getCell('A1').value = '국가유산수리 손해배상책임공제료 산출근거서';
+          wsSingle.getCell('A1').font = { name: '맑은 고딕', size: 16, bold: true, color: { argb: 'FF0F172A' } };
+          wsSingle.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+          wsSingle.getRow(1).height = 32;
+
+          wsSingle.mergeCells('A2:E2');
+          wsSingle.getCell('A2').value = `산출일자: ${todayDisplay}   |   계약(공고)번호: ${cur.contractNo || '-'}`;
+          wsSingle.getCell('A2').font = { name: '맑은 고딕', size: 9.5, color: { argb: 'FF475569' } };
+          wsSingle.getCell('A2').alignment = { horizontal: 'right', vertical: 'middle' };
+          wsSingle.getRow(2).height = 18;
+
+          // Ⅰ. 계약 일반 현황 (Rows 4~8)
+          wsSingle.mergeCells('A4:E4');
+          wsSingle.getCell('A4').value = 'Ⅰ. 계약 일반 현황';
+          wsSingle.getCell('A4').font = { name: '맑은 고딕', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+          wsSingle.getRow(4).height = 22;
+
+          const divLabel = DIVISION_META[getDivisionByCategory(cur.category)].label;
+          const catLabel = RATE_DATA[cur.category]?.label || cur.category;
+
+          wsSingle.getCell('A5').value = '사업명(계약명)';
+          wsSingle.mergeCells('B5:E5');
+          wsSingle.getCell('B5').value = cur.name;
+          wsSingle.getCell('B5').font = { name: '맑은 고딕', size: 10, bold: true };
+
+          wsSingle.getCell('A6').value = '발주기관';
+          wsSingle.getCell('B6').value = cur.clientName || '-';
+          wsSingle.getCell('C6').value = '계약상대자';
+          wsSingle.mergeCells('D6:E6');
+          wsSingle.getCell('D6').value = cur.contractorName || '-';
+
+          wsSingle.getCell('A7').value = '공제 구분/유형';
+          wsSingle.getCell('B7').value = `[${divLabel}] ${catLabel}`;
+          wsSingle.getCell('C7').value = '착수일 ~ 완료일';
+          wsSingle.getCell('D7').value = (cur.startDate && cur.endDate) ? `${cur.startDate} ~ ${cur.endDate}` : '일수 직접 입력';
+          wsSingle.getCell('E7').value = cur.category === 'survey' && cur.endorseNote ? cur.endorseNote : '수리 완료일까지 가입';
+
+          wsSingle.getCell('A8').value = '적용 가입일수(일)';
+          wsSingle.getCell('B8').value = cur.days;
+          wsSingle.getCell('B8').numFmt = '#,##0';
+          wsSingle.getCell('B8').fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } };
+          wsSingle.getCell('C8').value = '환산 개월(참고)';
+          wsSingle.getCell('D8').value = { formula: 'ROUND(B8/30,1)', result: Number((cur.days / 30).toFixed(1)) };
+          wsSingle.getCell('D8').numFmt = '0.0"개월"';
+          wsSingle.getCell('E8').value = '노란색 셀(일수·금액) 수정 시 자동 재계산';
+
+          for (let r = 5; r <= 8; r++) {
+            wsSingle.getRow(r).height = 22;
+            ['A', 'C'].forEach(col => {
+              if (r === 5 && col === 'C') return;
+              const cell = wsSingle.getCell(`${col}${r}`);
+              cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF1F5F9' } };
+              cell.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FF1E293B' } };
+              cell.alignment = { horizontal: 'left', vertical: 'middle' };
+            });
+            ['B', 'D', 'E'].forEach(col => {
+              const cell = wsSingle.getCell(`${col}${r}`);
+              if (!cell.font) cell.font = { name: '맑은 고딕', size: 9.5 };
+              cell.alignment = { horizontal: (r === 8 && (col === 'B' || col === 'D')) ? 'right' : 'left', vertical: 'middle', wrapText: true };
+            });
+          }
+          styleRangeBorder(wsSingle, 5, 1, 8, 5, thinBorder);
+
+          // Ⅱ. 공제가입금액(순계약금액) 산출내역 (Rows 10~16)
+          wsSingle.mergeCells('A10:E10');
+          wsSingle.getCell('A10').value = 'Ⅱ. 공제가입금액(순계약금액) 산출내역';
+          wsSingle.getCell('A10').font = { name: '맑은 고딕', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+          wsSingle.getRow(10).height = 22;
+
+          wsSingle.mergeCells('A11:B11');
+          wsSingle.getCell('A11').value = '항 목';
+          wsSingle.getCell('C11').value = '금 액 (원)';
+          wsSingle.mergeCells('D11:E11');
+          wsSingle.getCell('D11').value = '산출 기준 및 근거';
+          wsSingle.getRow(11).height = 23;
+          for (let c = 1; c <= 5; c++) {
+            const cell = wsSingle.getRow(11).getCell(c);
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+            cell.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          }
+
+          const sec2Rows = [
+            {
+              label: '1. 기준 공급가액 (부가가치세 제외)',
+              val: cur.supplyAmt,
+              note: cur.mode === 'vat_inc' ? `VAT 포함 계약금액(${cur.rawAmt.toLocaleString('ko-KR')}원) ÷ 1.1 역산` : '부가가치세 제외 공급가액',
+              editable: true
+            },
+            {
+              label: '2. 공제 제외항목 차감액 (−)',
+              val: cur.excludedAmt,
+              note: cur.excludedNote || '재해예방기술지도비(산안법 제73조), 기포함 공제료, 분리발주분 등',
+              editable: true
+            },
+            {
+              label: '3. 도급자 관급자재비 합산액 (+)',
+              val: cur.govMat,
+              note: '수리업 포함 항목 (2026.12.04 정정 안내 · 수리기술과-5903)',
+              editable: true
+            },
+            {
+              label: '※ [참고] 관급자 관급자재비 (미합산)',
+              val: cur.ownerGovMat,
+              note: '공제가입금액 제외 항목 (산출식 미반영 참고용)',
+              editable: false,
+              muted: true
+            },
+            {
+              label: '4. 최종 공제가입금액 (순계약금액)',
+              val: { formula: 'MAX(0,C12-C13+C14)', result: cur.netAmt },
+              note: '1 − 2 + 3 (사고 1건당 및 총사고 보상한도 동일)',
+              highlight: true
+            }
+          ];
+
+          sec2Rows.forEach((item, idx) => {
+            const rNum = 12 + idx;
+            const row = wsSingle.getRow(rNum);
+            row.height = 22;
+            wsSingle.mergeCells(`A${rNum}:B${rNum}`);
+            wsSingle.mergeCells(`D${rNum}:E${rNum}`);
+            wsSingle.getCell(`A${rNum}`).value = item.label;
+            wsSingle.getCell(`C${rNum}`).value = item.val;
+            wsSingle.getCell(`C${rNum}`).numFmt = '#,##0';
+            wsSingle.getCell(`D${rNum}`).value = item.note;
+
+            for (let c = 1; c <= 5; c++) {
+              const cell = row.getCell(c);
+              cell.font = {
+                name: '맑은 고딕',
+                size: item.highlight ? 10 : 9.5,
+                bold: !!item.highlight,
+                color: { argb: item.highlight ? 'FF065F46' : (item.muted ? 'FF64748B' : 'FF0F172A') }
+              };
+              if (item.highlight) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+              } else if (item.editable && c === 3) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFFEF9C3' } };
+              }
+              cell.alignment = { horizontal: c === 3 ? 'right' : 'left', vertical: 'middle', wrapText: true };
+            }
+          });
+          styleRangeBorder(wsSingle, 11, 1, 16, 5, thinBorder);
+
+          // Ⅲ. 적용요율 및 손해배상책임공제료 산출내역 (Rows 18~27)
+          wsSingle.mergeCells('A18:E18');
+          wsSingle.getCell('A18').value = 'Ⅲ. 적용요율 및 손해배상책임공제료 산출내역 (100% 수식 연동)';
+          wsSingle.getCell('A18').font = { name: '맑은 고딕', size: 11, bold: true, color: { argb: 'FF0F172A' } };
+          wsSingle.getRow(18).height = 22;
+
+          wsSingle.mergeCells('A19:B19');
+          wsSingle.getCell('A19').value = '구 분';
+          wsSingle.getCell('C19').value = '적용치 / 금액';
+          wsSingle.mergeCells('D19:E19');
+          wsSingle.getCell('D19').value = '산출식 및 관계 규정';
+          wsSingle.getRow(19).height = 23;
+          for (let c = 1; c <= 5; c++) {
+            const cell = wsSingle.getRow(19).getCell(c);
+            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+            cell.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+            cell.alignment = { horizontal: 'center', vertical: 'middle' };
+          }
+
+          const baseLookupFormula = buildExcelLookupFormula(cur.category, 'C16', rateRowMap, 'F');
+          const addLookupFormula = buildExcelLookupFormula(cur.category, 'C16', rateRowMap, 'G');
+
+          const sec3Rows = [
+            {
+              label: '1. 기본요율 (3년 / 1,095일 기준, %)',
+              val: { formula: baseLookupFormula, result: curCalc.baseRate },
+              fmt: '0.000"%"',
+              note: `확정요율표 시트 자동 조회 (현재 구간: ${curCalc.bracketLabel})`
+            },
+            {
+              label: '2. 3년(1,095일) 초과 일수 (일)',
+              val: { formula: 'MAX(0,B8-1095)', result: curCalc.extraDays },
+              fmt: '#,##0"일"',
+              note: '기본 적용기간 1,095일 초과분에 한해 일할 적용'
+            },
+            {
+              label: '3. 3년 초과 연 가산요율 (%)',
+              val: { formula: addLookupFormula, result: curCalc.addRate },
+              fmt: '0.000"%"',
+              note: '확정요율표 시트 해당 구간 가산요율 자동 조회'
+            },
+            {
+              label: '4. 최종 적용요율 (%)',
+              val: { formula: 'C20+C22*(C21/365)', result: curCalc.appliedRate },
+              fmt: curCalc.extraDays > 0 ? '0.0000"%"' : '0.000"%"',
+              note: '기본요율 + (초과 가산요율 × 초과일수 ÷ 365일)'
+            },
+            {
+              label: '5. 최저공제료 의무 가산액 (원)',
+              val: 10000,
+              fmt: '#,##0',
+              note: '손해배상공제규칙 제35조제3항 (행정비용 보전)'
+            },
+            {
+              label: '6. 손해배상책임공제료 (조합 납부액 · 면세)',
+              val: { formula: 'IF(C16>0,ROUNDDOWN(C16*(C23/100)+C24,-1),0)', result: curCalc.fee },
+              fmt: '#,##0',
+              note: '[공제가입금액 × 최종 적용요율] + 10,000원 (원단위 절사)',
+              highlight: true
+            },
+            {
+              label: '7. 원가계산서 계상 시 부가가치세 (10%)',
+              val: { formula: 'ROUND(C25*0.1,0)', result: curCalc.costVat },
+              fmt: '#,##0',
+              note: '총국가유산수리원가 하단 계상 후 부가가치세 산정 대상'
+            },
+            {
+              label: '8. 원가계산서 도급액 반영 합계 (6 + 7)',
+              val: { formula: 'C25+C26', result: curCalc.costTotal },
+              fmt: '#,##0',
+              note: '국가유산수리 원가계산기준(예규 제36호) [별표1] 기준',
+              subHighlight: true
+            },
+            {
+              label: '9. 사고 시 자기부담금 상한액 (원)',
+              val: { formula: 'MIN(ROUND(C16*0.01,0),10000000)', result: curCalc.deductible },
+              fmt: '#,##0',
+              note: '공제가입금액의 1% (최대 1,000만 원 한도)'
+            }
+          ];
+
+          sec3Rows.forEach((item, idx) => {
+            const rNum = 20 + idx;
+            const row = wsSingle.getRow(rNum);
+            row.height = 22;
+            wsSingle.mergeCells(`A${rNum}:B${rNum}`);
+            wsSingle.mergeCells(`D${rNum}:E${rNum}`);
+            wsSingle.getCell(`A${rNum}`).value = item.label;
+            wsSingle.getCell(`C${rNum}`).value = item.val;
+            wsSingle.getCell(`C${rNum}`).numFmt = item.fmt;
+            wsSingle.getCell(`D${rNum}`).value = item.note;
+
+            for (let c = 1; c <= 5; c++) {
+              const cell = row.getCell(c);
+              cell.font = {
+                name: '맑은 고딕',
+                size: item.highlight ? 10.5 : 9.5,
+                bold: !!(item.highlight || item.subHighlight),
+                color: { argb: item.highlight ? 'FF065F46' : 'FF0F172A' }
+              };
+              if (item.highlight) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+              } else if (item.subHighlight) {
+                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+              }
+              cell.alignment = { horizontal: c === 3 ? 'right' : 'left', vertical: 'middle', wrapText: true };
+            }
+          });
+          styleRangeBorder(wsSingle, 19, 1, 28, 5, thinBorder);
+
+          // 법적 근거 및 서명란 (Rows 30~32)
+          wsSingle.mergeCells('A30:E30');
+          wsSingle.getCell('A30').value = '※ 근거: 「국가유산수리 등에 관한 법률」 제34조·제34조의2, 시행령 제18조의4, 고시 제2026-149호, 국가유산청 수리기술과-5903(2026.12.3.) 정정 안내.';
+          wsSingle.getCell('A30').font = { name: '맑은 고딕', size: 8.5, color: { argb: 'FF475569' } };
+          wsSingle.getRow(30).height = 18;
+
+          wsSingle.mergeCells('A32:B32');
+          wsSingle.getCell('A32').value = cur.clientName ? `제출처: ${cur.clientName} 귀하` : '제출처: 발주기관 귀하';
+          wsSingle.getCell('A32').font = { name: '맑은 고딕', size: 10, bold: true };
+          wsSingle.mergeCells('C32:E32');
+          wsSingle.getCell('C32').value = `작성 / 확인자: ${cur.authorName || '________________'}  (인)`;
+          wsSingle.getCell('C32').font = { name: '맑은 고딕', size: 10, bold: true };
+          wsSingle.getCell('C32').alignment = { horizontal: 'right', vertical: 'middle' };
+          wsSingle.getRow(32).height = 24;
+
+          // 3) 다건 총괄내역서 시트 (A4 가로, 행별 100% 동적 수식 연동)
+          wsMulti.columns = [
+            { width: 6 },  // A 순번
+            { width: 8 },  // B 구분
+            { width: 28 }, // C 사업명
+            { width: 21 }, // D 세부유형
+            { width: 15 }, // E 공급가액
+            { width: 13 }, // F 제외항목(-)
+            { width: 14 }, // G 도급관급(+)
+            { width: 16 }, // H 공제가입금액(수식)
+            { width: 10 }, // I 가입일수
+            { width: 9 },  // J 환산월(수식)
+            { width: 11 }, // K 적용요율(수식)
+            { width: 15 }, // L 납부공제료(수식)
+            { width: 15 }, // M 원가반영VAT포함(수식)
+            { width: 14 }  // N 자기부담금상한(수식)
+          ];
+
+          wsMulti.mergeCells('A1:N1');
+          wsMulti.getCell('A1').value = '국가유산수리 손해배상책임공제료 총괄 산출내역서';
+          wsMulti.getCell('A1').font = { name: '맑은 고딕', size: 15, bold: true, color: { argb: 'FF0F172A' } };
+          wsMulti.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+          wsMulti.getRow(1).height = 28;
+
+          wsMulti.mergeCells('A2:N2');
+          wsMulti.getCell('A2').value = `근거: 「국가유산수리 등에 관한 법률」 제34조·제34조의2, 고시 제2026-149호, 2026.12.04 정정 안내(국가유산청 수리기술과-5903)   |   출력일: ${todayDisplay}`;
+          wsMulti.getCell('A2').font = { name: '맑은 고딕', size: 9, color: { argb: 'FF475569' } };
+          wsMulti.getCell('A2').alignment = { horizontal: 'right', vertical: 'middle' };
+          wsMulti.getRow(2).height = 18;
+          wsMulti.getRow(3).height = 6;
+
+          const multiHeaders = [
+            '순번', '구분', '사업명 / 계약명', '세부 유형',
+            '기준 공급가액', '제외항목(−)', '도급관급자재(+)', '공제가입금액(원)',
+            '기간(일)', '환산(월)', '적용요율(%)', '납부 공제료(면세)', '원가반영(VAT포함)', '자기부담금 상한'
+          ];
+          const mHeaderRow = wsMulti.getRow(4);
+          mHeaderRow.height = 26;
+          multiHeaders.forEach((h, i) => {
+            const c = mHeaderRow.getCell(i + 1);
+            c.value = h;
+            c.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: 'FFFFFFFF' } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E293B' } };
+            c.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+            c.border = thinBorder;
+          });
+
+          const startRow = 5;
+          sourceItems.forEach((item, idx) => {
+            const rNum = startRow + idx;
+            const row = wsMulti.getRow(rNum);
+            row.height = 22;
+            const calc = calculateDeduction(item.category, item.netAmt, item.days);
+            const baseF = buildExcelLookupFormula(item.category, `H${rNum}`, rateRowMap, 'F');
+            const addF = buildExcelLookupFormula(item.category, `H${rNum}`, rateRowMap, 'G');
+            const appliedRateF = `${baseF}+(${addF})*(MAX(0,I${rNum}-1095)/365)`;
+
+            const vals = [
+              idx + 1,
+              DIVISION_META[getDivisionByCategory(item.category)].label,
+              item.name,
+              RATE_DATA[item.category]?.label || item.category,
+              item.supplyAmt,
+              item.excludedAmt,
+              item.govMat,
+              { formula: `MAX(0,E${rNum}-F${rNum}+G${rNum})`, result: item.netAmt },
+              item.days,
+              { formula: `ROUND(I${rNum}/30,1)`, result: Number((item.days / 30).toFixed(1)) },
+              { formula: appliedRateF, result: calc.appliedRate },
+              { formula: `IF(H${rNum}>0,ROUNDDOWN(H${rNum}*(K${rNum}/100)+10000,-1),0)`, result: calc.fee },
+              { formula: `L${rNum}+ROUND(L${rNum}*0.1,0)`, result: calc.costTotal },
+              { formula: `MIN(ROUND(H${rNum}*0.01,0),10000000)`, result: calc.deductible }
+            ];
+
+            vals.forEach((v, ci) => {
+              const c = row.getCell(ci + 1);
+              c.value = v;
+              c.font = {
+                name: '맑은 고딕',
+                size: 9.5,
+                bold: ci === 7 || ci === 11,
+                color: { argb: ci === 11 ? 'FF065F46' : 'FF0F172A' }
+              };
+              if (idx % 2 === 1) {
+                c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFF8FAFC' } };
+              }
+              c.border = thinBorder;
+              if (ci === 0 || ci === 1 || ci === 8 || ci === 9) {
+                c.alignment = { horizontal: 'center', vertical: 'middle' };
+              } else if (ci === 2 || ci === 3) {
+                c.alignment = { horizontal: 'left', vertical: 'middle', wrapText: true };
+              } else {
+                c.alignment = { horizontal: 'right', vertical: 'middle' };
+              }
+
+              if ([4, 5, 6, 7, 8, 11, 12, 13].includes(ci)) {
+                c.numFmt = '#,##0';
+              } else if (ci === 9) {
+                c.numFmt = '0.0';
+              } else if (ci === 10) {
+                c.numFmt = calc.extraDays > 0 ? '0.0000' : '0.000';
+              }
+            });
+          });
+
+          const endRow = startRow + sourceItems.length - 1;
+          const totalRowIdx = endRow + 1;
+          const totalRow = wsMulti.getRow(totalRowIdx);
+          totalRow.height = 24;
+          wsMulti.mergeCells(`A${totalRowIdx}:D${totalRowIdx}`);
+          totalRow.getCell(1).value = `합 계 (총 ${sourceItems.length}건)`;
+
+          const sumCols = [
+            { idx: 5, col: 'E' },
+            { idx: 6, col: 'F' },
+            { idx: 7, col: 'G' },
+            { idx: 8, col: 'H' },
+            { idx: 12, col: 'L' },
+            { idx: 13, col: 'M' }
+          ];
+          sumCols.forEach(sc => {
+            totalRow.getCell(sc.idx).value = { formula: `SUM(${sc.col}${startRow}:${sc.col}${endRow})` };
+          });
+
+          for (let ci = 0; ci < 14; ci++) {
+            const c = totalRow.getCell(ci + 1);
+            c.font = { name: '맑은 고딕', size: 9.5, bold: true, color: { argb: ci === 11 ? 'FF047857' : 'FF0F172A' } };
+            c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFECFDF5' } };
+            c.border = {
+              top: { style: 'medium', color: { argb: 'FF334155' } },
+              bottom: { style: 'medium', color: { argb: 'FF334155' } },
+              left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+              right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+            };
+            c.alignment = { horizontal: ci === 0 ? 'center' : 'right', vertical: 'middle' };
+            if ([4, 5, 6, 7, 11, 12].includes(ci)) c.numFmt = '#,##0';
+          }
+
+          const noteRowIdx = totalRowIdx + 2;
+          wsMulti.mergeCells(`A${noteRowIdx}:N${noteRowIdx}`);
+          const noteCell = wsMulti.getCell(`A${noteRowIdx}`);
+          noteCell.value = '※ 2026.12.04 정정(수리기술과-5903): 공제가입금액에 도급자 관급자재비 포함·관급자 관급자재비 제외 | 최저공제료 10,000원 가산·원단위 절사 | 3년 초과 일할계산(초과일수/365) | 원가계산서 총국가유산수리원가 하단 계상(부가세 산정 대상)';
+          noteCell.font = { name: '맑은 고딕', size: 8.5, color: { argb: 'FF64748B' } };
 
           const buffer = await wb.xlsx.writeBuffer();
           const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `BIZ_NHFC_산출내역서_손해배상책임공제-정정반영_${dateStr}_v2.0.xlsx`;
+          a.download = activeMode === 'single'
+            ? `BIZ_NHFC_산출근거서_${cur.name.replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 25)}_${dateStr}_v3.0.xlsx`
+            : `BIZ_NHFC_총괄산출내역서_손해배상책임공제_${dateStr}_v3.0.xlsx`;
           document.body.appendChild(a);
           a.click();
           document.body.removeChild(a);
           URL.revokeObjectURL(url);
-          showToast('A4 출력용 엑셀(.xlsx) 양식이 다운로드되었습니다.');
+          showToast('100% 수식 연동 엑셀(.xlsx) 파일이 다운로드되었습니다.');
           return;
         } catch (e) {}
       }
 
-      // 오프라인/폴백: 서식·테두리·콤마가 포함된 UTF-8 Excel(.xls) 양식
-      const sumNet = dataRows.reduce((a, b) => a + b.netAmt, 0);
-      const sumFee = dataRows.reduce((a, b) => a + b.fee, 0);
+      // 오프라인 폴백 (.xls)
       const tableHtml = `
         <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel">
-        <head>
-          <meta charset="UTF-8">
-          <style>
-            @page { size: A4 landscape; margin: 12mm; }
-            table { border-collapse: collapse; font-family: '맑은 고딕', sans-serif; font-size: 10pt; width: 100%; }
-            th { background-color: #1e293b; color: #ffffff; border: 1px solid #334155; padding: 6px; text-align: center; }
-            td { border: 1px solid #cbd5e1; padding: 5px 7px; }
-            .num { mso-number-format: "#,##0"; text-align: right; }
-            .rate { mso-number-format: "0.000"; text-align: right; }
-            .ctr { text-align: center; }
-            .total { background-color: #ecfdf5; font-weight: bold; }
-          </style>
-        </head>
+        <head><meta charset="UTF-8"></head>
         <body>
-          <table>
-            <tr><td colspan="10" style="font-size:15pt;font-weight:bold;text-align:center;border:none;padding:8px;">국가유산수리 손해배상책임공제료 산출내역서</td></tr>
-            <tr><td colspan="10" style="font-size:9pt;color:#475569;text-align:right;border:none;padding-bottom:8px;">출력일: ${todayDisplay}</td></tr>
-            <tr><th>순번</th><th>구분</th><th>사업명/계약명</th><th>세부 유형</th><th>순계약금액(원)</th><th>가입기간(일)</th><th>환산(개월)</th><th>적용요율(%)</th><th>예상 공제료(원)</th><th>자기부담금 상한(원)</th></tr>
-            ${dataRows.map(r => `<tr><td class="ctr">${r.no}</td><td class="ctr">${escapeHtml(r.division)}</td><td>${escapeHtml(r.name)}</td><td>${escapeHtml(r.typeLabel)}</td><td class="num">${r.netAmt}</td><td class="num">${r.days}</td><td class="ctr">${r.months.toFixed(1)}</td><td class="rate">${r.appliedRate.toFixed(3)}</td><td class="num">${r.fee}</td><td class="num">${r.deductible}</td></tr>`).join('')}
-            <tr class="total"><td colspan="4" class="ctr">합 계 (${dataRows.length}건)</td><td class="num">${sumNet}</td><td></td><td></td><td></td><td class="num">${sumFee}</td><td></td></tr>
+          <table border="1" style="border-collapse:collapse;font-family:'맑은 고딕',sans-serif;font-size:10pt;">
+            <tr><th colspan="6" style="font-size:14pt;padding:8px;">국가유산수리 손해배상책임공제료 산출근거서</th></tr>
+            <tr><td>사업명</td><td colspan="5">${escapeHtml(cur.name)}</td></tr>
+            <tr><td>발주기관</td><td colspan="2">${escapeHtml(cur.clientName || '-')}</td><td>계약상대자</td><td colspan="2">${escapeHtml(cur.contractorName || '-')}</td></tr>
+            <tr><td>공제가입금액</td><td>${cur.netAmt}</td><td>적용요율(%)</td><td>${fmtRate(curCalc.appliedRate, curCalc.extraDays)}</td><td>납부 공제료(면세)</td><td>${curCalc.fee}</td></tr>
+            <tr><td>원가계산서 부가세(10%)</td><td>${curCalc.costVat}</td><td>원가반영 합계</td><td>${curCalc.costTotal}</td><td>자기부담금 상한</td><td>${curCalc.deductible}</td></tr>
           </table>
         </body></html>`;
-      const blob = new Blob(['﻿' + tableHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+      const blob = new Blob(['\ufeff' + tableHtml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `BIZ_NHFC_산출내역서_손해배상책임공제-정정반영_${dateStr}_v2.0.xls`;
+      a.download = `BIZ_NHFC_산출근거서_${dateStr}_v3.0.xls`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('A4 출력용 엑셀(.xls) 양식이 다운로드되었습니다.');
+      showToast('엑셀(.xls) 양식이 다운로드되었습니다.');
+    }
+
+    function triggerPrint(forcedMode) {
+      if (forcedMode) {
+        setOutputMode(forcedMode);
+      }
+      window.print();
     }
 
     function init() {
       loadProjects();
+      loadSavedContractorMeta();
       document.getElementById('printDate').textContent = new Date().toLocaleDateString('ko-KR');
 
       if (typeof lucide !== 'undefined') {
@@ -1260,28 +2278,48 @@
 
       // 탭 전환
       document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const target = btn.dataset.tab;
-          document.querySelectorAll('.tab-btn').forEach(b => {
-            b.classList.remove('border-emerald-600', 'text-emerald-700', 'font-semibold');
-            b.classList.add('border-transparent', 'text-slate-600', 'font-medium');
-          });
-          btn.classList.add('border-emerald-600', 'text-emerald-700', 'font-semibold');
-          btn.classList.remove('border-transparent', 'text-slate-600', 'font-medium');
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
 
-          ['calc', 'rates', 'guide'].forEach(t => {
-            document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== target);
-          });
+      // 출력 양식 모드 토글
+      document.querySelectorAll('.output-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          setOutputMode(btn.dataset.outputMode);
+          showToast(btn.dataset.outputMode === 'single'
+            ? '출력 양식: 단건 산출근거서 (A4 세로)'
+            : '출력 양식: 다건 총괄표 (A4 가로)');
         });
       });
 
-      // 입력 이벤트 바인딩
-      ['inputProjectName', 'inputCategory', 'inputAmountMode', 'inputDays'].forEach(id => {
-        document.getElementById(id).addEventListener('input', updateCalculatorUI);
-        document.getElementById(id).addEventListener('change', updateCalculatorUI);
+      // 일반 텍스트 및 선택 입력 바인딩
+      ['inputProjectName', 'inputClientName', 'inputContractNo', 'inputCategory', 'inputAmountMode', 'inputExcludedNote', 'inputEndorseNote'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', updateCalculatorUI);
+        el.addEventListener('change', updateCalculatorUI);
       });
 
-      ['inputAmount', 'inputGovMaterial', 'inputOwnerGovMaterial'].forEach(id => {
+      // 계약상대자 / 작성자 자동 기억 바인딩
+      ['inputContractorName', 'inputAuthorName'].forEach(id => {
+        const el = document.getElementById(id);
+        el.addEventListener('input', () => {
+          saveContractorMeta();
+          updateCalculatorUI();
+        });
+      });
+
+      // 달력 ↔ 일수 양방향 연동
+      document.getElementById('inputStartDate').addEventListener('change', syncDatesToDays);
+      document.getElementById('inputEndDate').addEventListener('change', syncDatesToDays);
+      document.getElementById('inputDays').addEventListener('input', syncDaysToEndDate);
+      document.getElementById('inputDays').addEventListener('change', syncDaysToEndDate);
+      document.getElementById('btnClearDates').addEventListener('click', () => {
+        document.getElementById('inputStartDate').value = '';
+        document.getElementById('inputEndDate').value = '';
+        updateCalculatorUI();
+      });
+
+      // 금액 콤마 포맷팅 바인딩
+      ['inputAmount', 'inputExcludedAmt', 'inputGovMaterial', 'inputOwnerGovMaterial'].forEach(id => {
         const el = document.getElementById(id);
         el.addEventListener('input', () => {
           const num = parseNum(el.value);
@@ -1300,31 +2338,80 @@
 
       document.getElementById('rateFilterSelect').addEventListener('change', updateCalculatorUI);
 
+      // 목록 추가 또는 수정 반영
       document.getElementById('btnAddProject').addEventListener('click', () => {
         const val = getCurrentInputValues();
-        projects.push({
-          id: Date.now(),
+        const record = {
+          id: editingProjectId != null ? editingProjectId : Date.now(),
           name: val.name,
+          clientName: val.clientName,
+          contractNo: val.contractNo,
+          contractorName: val.contractorName,
+          authorName: val.authorName,
           category: val.category,
+          mode: val.mode,
+          rawAmt: val.rawAmt,
+          supplyAmt: val.supplyAmt,
+          excludedAmt: val.excludedAmt,
+          excludedNote: val.excludedNote,
+          govMat: val.govMat,
+          ownerGovMat: val.ownerGovMat,
           netAmt: val.netAmt,
-          days: val.days
-        });
-        saveProjects();
-        renderProjectTable();
-        showToast('산출 목록에 추가되었습니다.');
+          startDate: val.startDate,
+          endDate: val.endDate,
+          days: val.days,
+          endorseNote: val.endorseNote
+        };
+
+        if (editingProjectId != null) {
+          projects = projects.map(p => p.id === editingProjectId ? record : p);
+          saveProjects();
+          setEditModeUI(null);
+          showToast('산출 목록 항목이 수정되었습니다.');
+        } else {
+          projects.push(record);
+          saveProjects();
+          renderProjectTable();
+          showToast('산출 목록에 추가되었습니다.');
+        }
       });
 
+      document.getElementById('btnCancelEdit').addEventListener('click', () => {
+        setEditModeUI(null);
+        showToast('수정을 취소했습니다.');
+      });
+
+      document.getElementById('btnOpenPreview').addEventListener('click', () => {
+        switchTab('preview');
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      // 목록 내 수정 / 삭제 이벤트 위임
       document.getElementById('projectTableBody').addEventListener('click', (e) => {
-        const btn = e.target.closest('.delete-row-btn');
-        if (!btn) return;
-        const id = Number(btn.dataset.deleteId);
-        projects = projects.filter(p => p.id !== id);
-        saveProjects();
-        renderProjectTable();
-        showToast('항목이 삭제되었습니다.');
+        const editBtn = e.target.closest('.edit-row-btn');
+        if (editBtn) {
+          const id = Number(editBtn.dataset.editId);
+          const found = projects.find(p => p.id === id);
+          if (found) {
+            setEditModeUI(found);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            showToast('선택한 항목을 입력창으로 불러왔습니다.');
+          }
+          return;
+        }
+        const delBtn = e.target.closest('.delete-row-btn');
+        if (delBtn) {
+          const id = Number(delBtn.dataset.deleteId);
+          projects = projects.filter(p => p.id !== id);
+          if (editingProjectId === id) setEditModeUI(null);
+          saveProjects();
+          renderProjectTable();
+          showToast('항목이 삭제되었습니다.');
+        }
       });
 
       document.getElementById('btnResetSample').addEventListener('click', () => {
+        setEditModeUI(null);
         projects = SAMPLE_PROJECTS.map(p => ({ ...p }));
         saveProjects();
         renderProjectTable();
@@ -1332,14 +2419,17 @@
       });
 
       document.getElementById('btnClearList').addEventListener('click', () => {
+        setEditModeUI(null);
         projects = [];
         saveProjects();
         renderProjectTable();
         showToast('산출 목록을 비웠습니다.');
       });
 
-      document.getElementById('btnExportExcel').addEventListener('click', exportExcel);
-      document.getElementById('btnPrint').addEventListener('click', () => window.print());
+      document.getElementById('btnExportExcel').addEventListener('click', () => exportExcel());
+      document.getElementById('btnPrint').addEventListener('click', () => triggerPrint());
+      document.getElementById('btnPrintSingleNow').addEventListener('click', () => triggerPrint('single'));
+      document.getElementById('btnExcelSingleNow').addEventListener('click', () => exportExcel('single'));
 
       document.querySelectorAll('.div-btn').forEach(btn => {
         btn.addEventListener('click', () => setDivision(btn.dataset.division));
@@ -1361,6 +2451,7 @@
         });
       });
 
+      setOutputMode('single');
       renderProjectTable();
       setDivision(getDivisionByCategory(document.getElementById('inputCategory').value));
     }
